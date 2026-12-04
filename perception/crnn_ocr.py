@@ -73,7 +73,7 @@ class CRNN(nn.Module):
     """Convolutional feature extractor + BiLSTM + CTC head.
 
     Input : ``(B, 1, H, W)``
-    Output: ``(T, B, C)`` log-probabilities, ``T = W / 4`` for the default CNN.
+    Output: ``(T, B, C)`` log-probabilities, ``T = W / 4 - 1`` for this CNN.
 
     ``aux_length`` adds an optional fixed-position classification head used
     only during training (dense supervision, see ``training/train_ocr.py``).

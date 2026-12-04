@@ -101,12 +101,24 @@ def test_synthetic_generator_produces_variable_lengths(tmp_path) -> None:
 def test_tta_fusion_prefers_more_confident_character() -> None:
     fused = OCR._fuse(
         [
-            [("W", 0.9), ("9", 0.8), ("l", 0.6), ("5", 0.9), ("K", 0.9)],
-            [("W", 0.9), ("9", 0.93), ("l", 0.58), ("5", 0.8), ("K", 0.9)],
-            [("W", 0.97), ("3", 0.65), ("H", 0.85), ("5", 0.8), ("K", 0.9)],
+            [("A", 0.9), ("B", 0.8), ("C", 0.6), ("1", 0.9), ("2", 0.9)],
+            [("A", 0.9), ("B", 0.93), ("C", 0.58), ("1", 0.8), ("2", 0.9)],
+            [("A", 0.97), ("7", 0.65), ("X", 0.85), ("1", 0.8), ("2", 0.9)],
         ]
     )
-    assert fused.text == "W9H5K"
+    assert fused.text == "ABX12"
+
+
+def test_tta_fusion_uses_best_view_when_lengths_differ() -> None:
+    fused = OCR._fuse(
+        [
+            [("A", 0.6), ("B", 0.6)],
+            [("A", 0.8), ("B", 0.8), ("C", 0.8)],
+            [("A", 0.7), ("B", 0.7)],
+        ]
+    )
+    assert fused.text == "ABC"
+    assert fused.confidence == pytest.approx(0.8)
 
 
 def test_crnn_accepts_taller_inputs() -> None:

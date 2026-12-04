@@ -9,6 +9,12 @@ This generator is deliberately *not* trained on the real 2captcha image
 (which is identical on every load and must never be memorised). It draws
 random characters, colours, positions and noise.
 
+**Hardcoding prohibition:** never render, copy or otherwise include the fixed
+live CAPTCHA image in a training set, and never target its exact answer with
+``--require-char`` / ``--require-bigram``. Those options are only for generic
+hard examples (for instance a confusable character class), not for a specific
+evaluation string.
+
 Usage::
 
     python -m training.data.synthetic --out data/synthetic_style --count 60000
@@ -310,14 +316,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--require-char",
         default=None,
-        help="force this character into a fraction of labels (hard-example mining)",
+        help="force a generic character into a fraction of labels "
+        "(hard-example mining; never a fixed live CAPTCHA answer)",
     )
     parser.add_argument("--require-prob", type=float, default=0.0)
     parser.add_argument(
         "--require-bigram",
         action="append",
         default=[],
-        help="force a two-character context, e.g. H5 (repeatable)",
+        help="force a generic two-character context, e.g. A1 (repeatable; "
+        "never a fixed live CAPTCHA answer)",
     )
     parser.add_argument("--require-bigram-prob", type=float, default=0.0)
     args = parser.parse_args(argv)

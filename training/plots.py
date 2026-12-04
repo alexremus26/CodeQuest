@@ -245,8 +245,11 @@ def plot_ocr_stages(
     """Learning curves across successive fine-tuning stages.
 
     Each stage is a separate training run with its own validation mix, so the
-    x axis is cumulative epochs and the stage boundaries are marked. The chart
-    tells the adaptation story (dataset -> real style), not a single run.
+    x axis is cumulative epochs and the stage boundaries are marked. Stage
+    names are caller-provided and should describe generic training stages, not
+    a fixed evaluation answer. The figure intentionally has no hardcoded final
+    metrics: add them only if locally generated from committed/reproducible
+    predictions.
     """
     import matplotlib
 
@@ -306,14 +309,12 @@ def plot_ocr_stages(
     axes[1].plot(epochs, val_em, color="#EA580C", marker="o", ms=4, label="validare")
     axes[1].set_title("Potrivire exactă")
     axes[1].set_ylabel("CAPTCHA-uri citite perfect")
-    axes[1].set_ylim(0.7, 1.02)
     axes[1].yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
     axes[1].legend(frameon=False, loc="lower right")
 
     axes[2].plot(epochs, val_cer, color="#059669", marker="s", ms=4, label="validare")
     axes[2].set_title("CER (validare)")
     axes[2].set_ylabel("CER")
-    axes[2].set_ylim(0, 0.02)
     axes[2].yaxis.set_major_formatter(PercentFormatter(1.0, decimals=1))
     axes[2].legend(frameon=False)
 
@@ -344,16 +345,8 @@ def plot_ocr_stages(
         frameon=False,
         fontsize=9,
     )
-    figure.text(
-        0.5,
-        0.01,
-        "Final: 2captcha W9H5K corect · real held-out 97.37% · dataset TTA 95.3%",
-        ha="center",
-        fontsize=10,
-        color="#111827",
-    )
 
-    figure.tight_layout(rect=(0, 0.04, 1, 0.81))
+    figure.tight_layout(rect=(0, 0.04, 1, 0.88))
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(out_path, dpi=200, bbox_inches="tight")

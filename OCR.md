@@ -20,22 +20,53 @@ fișierului (`hIJXnF.png` → `hIJXnF`). Alfabetul are **62 de caractere**:
 
 ---
 
-## 2. Rezultatul, pe scurt
+## 2. Status și evaluare
 
-Modelul final a fost adaptat pe domeniul real (2captcha Normal); modelul
-inițial, antrenat doar pe dataset, avea 93.63% pe testul din dataset.
+Nu există în repo un checkpoint, un bundle sau un fișier de predicții pentru
+modelul adaptat. Din acest motiv nu publicăm aici cifre de exactitate,
+confidence sau viteză: ar fi rezultate fără artefacte verificabile. După ce
+antrenezi modelul sau primești bundle-ul separat, rulează comenzile de mai jos
+și folosește metricile produse local.
 
-| Metrică | Valoare | Ce înseamnă |
-|---|---|---|
-| 2captcha Normal `W9H5K` | **corect** | `OCR.read()` cu TTA 3 view-uri, confidence 0.945 |
-| Test real held-out | **97.37%** | 2.965 imagini reale din testul combinat, nefolosite la antrenare |
-| Test combinat (real + sintetic) | **97.22%** | single-view, la finalul antrenării |
-| Test dataset real (seed 42, TTA) | 95.3–95.8% | 300–800 imagini, split-ul clasic |
-| Synthetic multi-font holdout | ~89.8% TTA / 90.0% single | Arial Black, Archivo, Liberation, DejaVu, FreeSans |
-| Arial Black curat | 100% (30/30) | verificare că fontul e învățat |
-| Viteză inferență | ~330 img/s TTA (GPU), ~80 img/s single (MPS) | TTA = 3 view-uri |
+Checkpoint așteptat: `weights/ocr.pt` (git-ignored; configurația din §6
+folosește input 40×192). `training/train_ocr.py` scrie local
+`weights/ocr_meta.json` și `runs/ocr_test_predictions.csv`; acestea nu sunt
+comise.
 
-Modelul final: `weights/ocr.pt` (33 MB, input 40×192).
+### Comenzi de evaluare
+
+```bash
+# split-ul clasic de test, single-view
+python -m scripts.eval_ocr --weights weights/ocr.pt \
+    --root "dataset/dataset/classic character CAPTCHA" --split test
+
+# același split, cu TTA 3 view-uri
+python -m scripts.eval_ocr --weights weights/ocr.pt \
+    --root "dataset/dataset/classic character CAPTCHA" --split test --tta
+
+# rândurile reale din split-ul combinat real + sintetic
+python -m scripts.eval_ocr --weights weights/ocr.pt \
+    --root "dataset/dataset/classic character CAPTCHA" \
+    --extra-root data/synthetic_style --split test --domain real --tta
+
+# toate rândurile din split-ul combinat
+python -m scripts.eval_ocr --weights weights/ocr.pt \
+    --root "dataset/dataset/classic character CAPTCHA" \
+    --extra-root data/synthetic_style --split test --domain all
+
+# un folder sintetic separat (holdout)
+python -m scripts.eval_ocr --weights weights/ocr.pt \
+    --root data/synthetic_eval --split all --tta
+
+# o singură imagine cu răspuns cunoscut (read_result folosește TTA)
+python -m scripts.eval_ocr --weights weights/ocr.pt \
+    --image path/to/crop.png --answer hIJXnF
+```
+
+`--domain` se aplică după split: `real` = imaginile din `--root`, `synthetic`
+= imaginile din `--extra-root`; pentru un folder sintetic standalone folosește
+`--domain all` (implicit). `scripts/eval_ocr.py` poate fi rulat și direct
+(`python scripts/eval_ocr.py ...`).
 
 ---
 
@@ -51,27 +82,28 @@ imagine RGB/L (orice dimensiune)
         │
         ▼
 prepare_image(): grayscale + autocontrast + resize păstrând aspectul + pad negru
-        │  → tensor (1, 32, 128)
+        │  → tensor (1, H, W) din checkpoint (configurația de domeniu: 40×192)
         ▼
 CNN (5 blocuri conv + BatchNorm + ReLU + pooling)
-        │  → hartă de trăsături (B, 512, 1, 32)
+        │  → hartă de trăsături (B, 512, 1, 47) la 40×192
         ▼
 BiLSTM 2 straturi, 256 ascunse pe direcție
-        │  → secvență (T=31, B, 512)
+        │  → secvență (T = W/4 - 1 = 47, B, 512) la 192
         ├──────────────► CTC head: Linear(512 → 63) → log_softmax
         │                  63 = 62 caractere + 1 blank
         │                  (folosit la inferență)
         ▼
-aux head: media pe 6 segmente → Linear(512 → 63) → CE
-           (folosit DOAR la antrenare, vezi §5)
+aux head: segment pooling pe lungimea fixă a etichetelor → Linear(512 → 63) → CE
+           (doar la antrenare; dezactivat când lungimile diferă, vezi §5)
 ```
 
 ### De ce CTC?
 
-O problemă ascunsă: eticheta are 6 caractere, dar modelul produce **31 de
-poziții** (un caracter sau „blank" la fiecare pas). Nu știm dinainte care poziție
-corespunde cărei litere. CTC rezolvă exact asta: calculează loss-ul fără să ne
-ceară alinierea manuală, însumând peste toate alinierile posibile.
+O problemă ascunsă: eticheta are de obicei 4–7 caractere (6 în datasetul
+clasic), dar modelul produce **T = W/4 - 1 poziții** (47 la 192 px; un caracter
+sau „blank" la fiecare pas). Nu știm dinainte care poziție corespunde cărei
+litere. CTC rezolvă exact asta: calculează loss-ul fără să ne ceară alinierea
+manuală, însumând peste toate alinierile posibile.
 
 La citire (inferență) folosim **greedy decode**:
 1. la fiecare pas luăm clasa cu probabilitatea maximă;
@@ -84,8 +116,8 @@ La citire (inferență) folosim **greedy decode**:
 `perception/ocr.py::prepare_image`:
 - convertește la grayscale (culoarea nu ajută la recunoașterea literelor);
 - `autocontrast` — normalizează contrastul, util pentru crop-uri reale;
-- resize la înălțime 32 păstrând aspectul (nu „strivim" literele), apoi pad
-  negru la 128×32, centrat.
+- resize păstrând aspectul (nu „strivim" literele), apoi pad negru la
+  dimensiunea din checkpoint (configurația de domeniu: 40×192), centrat.
 
 Padding-ul negru e important: modelul a văzut același tip de padding la
 antrenare, iar inferența face identic.
@@ -96,29 +128,31 @@ antrenare, iar inferența face identic.
 
 ### Split
 
-- 93.997 train / 3.000 validare / 3.000 test (3% / 3%), split determinist cu
-  seed 42, amestecat o singură dată.
+- 93.997 train / 3.000 validare / 3.000 test (3% / 3%) pe datasetul clasic,
+  split determinist cu seed 42, amestecat o singură dată.
 - Etichetele vin din numele fișierului; nu e nevoie de manifest.
-- Toate imaginile au exact 6 caractere, deci head-ul auxiliar poate fi folosit.
+- Datasetul clasic are exact 6 caractere; datele sintetice de domeniu au 4–7.
+  Head-ul auxiliar se folosește doar când toate etichetele au aceeași lungime,
+  deci este dezactivat automat la mixul cu lungimi variabile.
 
 ### Augmentări (doar pe train)
 
 - rotație mică (±4°), translație, scală, shear;
-- brightness/contrast jitter;
-- Gaussian blur ocazional.
+- brightness/contrast jitter, invert ocazional;
+- JPEG recompression și Gaussian blur ocazional.
 
 **Fără flip orizontal** (ar transforma literele în oglinzi) și fără rotații
 mari — literele trebuie să rămână drepte.
 
-### Hiperparametri (run-ul final)
+### Hiperparametri (configurație de exemplu)
 
 ```
 batch 128 · lr 1e-3 (AdamW, cosine) · 60 epoci max · early stopping patience 8
-aux-weight 0.5 · imagini 32×128 · 8 DataLoader workers
+aux-weight 0.5 · imagini 40×192 · 8 DataLoader workers
 ```
 
-Pe RunPod (RTX PRO 4500, 32 GB) merge cu ~4.900 img/s, deci ~20 s/epoch.
-Antrenarea s-a oprit la epoch 24, cel mai bun fiind epoch 16.
+Viteza depinde de GPU/CPU și de backend; nu publicăm cifre de throughput fără
+un benchmark reproductibil în repo.
 
 ---
 
@@ -129,36 +163,32 @@ Aici e partea cea mai importantă de înțeles, pentru că altfel codul pare
 
 ### Simptom
 
-Modelul prezicea **același text pentru toate imaginile** (ex. `6dy`), cu
-încredere ~0.02. Loss-ul se bloca la ~4.23, exact-match 0. Se întâmpla identic
-pe M2 și pe GPU, deci nu era un bug de backend.
+Modelul prezicea **același text pentru toate imaginile**, iar loss-ul se bloca
+pe o soluție trivială. Se întâmpla identic pe M2 și pe GPU, deci nu era un bug
+de backend.
 
 ### Diagnostic
 
-| Experiment | Rezultat |
-|---|---|
-| 16 imagini, 400 pași | loss 3.9 → **0.35**, începe să recunoască litere |
-| 6.000 imagini, 8 epoci | CER 0.97, ieșire constantă |
-| 2.000 imagini, 100 epoci, CTC pur | EM 0, val CER 0.98 |
-| 2.000 imagini, 100 epoci, + aux loss | val CER **0.61** |
-
-Concluzia: arhitectura și datele sunt corecte; CTC are un **optim trivial
+Am comparat seturi mici și mari, cu și fără pierderea auxiliară. Concluzia
+calitativă: arhitectura și datele sunt corecte; CTC are un **optim trivial
 foarte stabil** — să ignore inputul și să emită o distribuție constantă
-(aproximativ distribuția marginală a caracterelor). Cu 16 imagini modelul e
-forțat să le distingă, deci iese din el; cu mii de imagini, semnalul e prea
-diluat și rămâne blocat.
+(aproximativ distribuția marginală a caracterelor). Pe seturi mici modelul e
+forțat să distingă imaginile; pe mii de imagini semnalul e prea diluat și
+rămâne blocat. Metricile exacte se obțin local, cu comenzile din §2.
 
 ### Soluția: pierdere auxiliară pe poziții fixe
 
-Am adăugat un head secundar care clasifică **6 poziții fixe**. Secvența de
-trăsături (T=31) e împărțită în 6 segmente egale (se ignoră 12% la margini,
-pentru padding), se face media fiecărui segment și se aplică un `Linear` →
-63 clase. Se calculează cross-entropy față de cele 6 caractere reale.
+Am adăugat un head secundar care clasifică **poziții fixe** (de exemplu 6
+poziții pe datasetul clasic). Secvența de trăsături (T = W/4 - 1) e împărțită
+în atâtea segmente câte caractere are eticheta (se ignoră 12% la margini,
+pentru padding), se face media fiecărui segment și se aplică un `Linear` → 63
+clase. Se calculează cross-entropy față de caracterele reale. Head-ul se
+folosește doar când toate etichetele au aceeași lungime.
 
 Loss-ul total:
 
 ```
-loss = CTC_loss + 0.5 × CE_pe_6_poziții
+loss = CTC_loss + 0.5 × CE_pe_L_poziții
 ```
 
 De ce funcționează: CTC are nevoie să descopere singur alinierea, ceea ce e
@@ -169,19 +199,23 @@ literele, iar apoi și CTC-ul converge.
 Head-ul auxiliar se folosește **doar la antrenare**. La inferență rămâne CTC
 (`aux_length=None`), deci modelul citit e în continuare un CRNN+CTC generic.
 
-Rezultatul după asta: epoch 6 → val exact-match **90%**. De acolo până la 94.4%.
+După această schimbare, CTC a început să convergă. Nu păstrăm cifre din run-ul
+istoric fără artefacte; evaluarea se face cu comenzile din §2.
 
 ---
 
 ## 6. Domeniu real (2captcha Normal)
 
-Site-ul real schimbă complet stilul față de dataset: litere **albe cu contur
-roșu închis și umbră 3D**, fundal alb cu puncte roșii, text de **5
-caractere**, font greu (Arial Black-like), imagine JPEG. Modelul inițial
-(antrenat pe litere pline, lungime 6) greșea sistematic.
+Site-ul real schimbă stilul față de dataset: litere **albe cu contur roșu
+închis și umbră 3D**, fundal alb cu puncte roșii, text scurt (widget-ul live
+folosește 5 caractere; datele de antrenare folosesc 4–7), font greu (Arial
+Black-like), imagine JPEG. Modelul inițial (antrenat pe litere pline, lungime
+6) greșea sistematic pe acest domeniu.
 
-**Regula respectată:** imaginea de pe 2captcha este aceeași la fiecare
-încărcare; a fost folosită **doar pentru test**, niciodată în antrenare.
+**Regulă:** imaginea fixă de pe 2captcha este folosită **doar pentru test**,
+niciodată în antrenare. Nu copiați imaginea în dataset, nu o includeți în
+`--extra-root` și nu generați date sintetice care vizează exact răspunsul ei;
+aceea ar fi hardcodare, nu adaptare de domeniu.
 
 Ce am adăugat:
 
@@ -192,9 +226,12 @@ Ce am adăugat:
    - 5 fonturi grele (Arial Black, Archivo Black, Liberation, DejaVu, FreeSans);
    - fill alb, contur colorat, umbră 3D; puncte/linii colorate; zgomot dens;
    - lungimi 4–7, overlap/spațiere configurabil;
-   - opțiuni de hard-example mining: `--require-char`, `--require-bigram`.
-3. **Mixare cu datasetul** prin `--extra-root` (100k reale + 20k overlap +
-   10k H-rich + 4k bigram H5/5H).
+   - opțiuni generice de hard-example mining (`--require-char`,
+     `--require-bigram`), strict pentru clase de caractere confundabile; nu se
+     folosesc pentru a forța șirul fix de test.
+3. **Mixare cu datasetul** prin `--extra-root`: se pot adăuga seturi
+   sintetice generice (fără a ținti un șir live fix). Numărul și compoziția
+   exactă a seturilor se aleg la antrenare; nu sunt hardcodate aici.
 4. **Augmentări**: JPEG recompression (40–90), blur, invert, contrast.
 5. **TTA la inferență** (`OCR.read()`): original + median3 + invert, fuziune
    pe fiecare poziție după probabilitatea caracterului. `read_batch()` rămâne
@@ -202,14 +239,12 @@ Ce am adăugat:
 6. **Height-agnostic**: medie pe înălțime după CNN, ca modelul să accepte și
    intrări mai înalte (64×256).
 
-Rezultat: **`W9H5K` citit corect**, 97.37% pe rândurile reale held-out și
-95.3% TTA pe split-ul clasic. Pe Arial Black curat are 100%.
+Evaluarea se face cu `scripts/eval_ocr.py`; pentru split-ul combinat
+real + sintetic folosiți `--extra-root`, `--split test` și `--domain real`
+(sau `--domain all`), iar pentru TTA adăugați `--tta`. Comenzile complete sunt
+în §2. Nu publicăm aici rezultate fără checkpoint/predicții comise.
 
-Curbe pe etape: `docs/ocr_real_learning_curves.png` (pierdere, exact-match, CER;
-separatoare între fine-tune-uri). Fiecare etapă are propriul split de validare,
-deci graficul arată progresul adaptării, nu un singur run.
-
-Comenzi (pe GPU):
+Comenzi de generare și antrenare (pe GPU):
 
 ```bash
 python -m training.data.synthetic --out data/synthetic_style --count 80000 \
@@ -219,18 +254,19 @@ python -m training.data.synthetic --out data/synthetic_style --count 80000 \
     --font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
     --font /usr/share/fonts/truetype/freefont/FreeSansBold.ttf
 
+# `--init` este opțional: folosește un checkpoint de bază dacă îl ai.
 python -m training.train_ocr --root "dataset/dataset/classic character CAPTCHA" \
     --extra-root data/synthetic_style --init weights/ocr.pt \
     --device cuda --img-height 40 --img-width 192 \
     --epochs 2 --lr 5e-5 --aux-weight 0
 ```
 
-## 7. RunPod (unde a fost antrenat efectiv)
+## 7. RunPod (exemplu de workflow GPU)
 
-Pe M2 8 GB antrenarea ar fi durat ore întregi și, din cauza colapsului CTC,
-oricum nu convergea. Am mutat pe un pod RunPod cu RTX PRO 4500 (32 GB).
+Pe M2 antrenarea completă este nepractică; workflow-ul de mai jos este pentru
+un pod RunPod. Nu există artefacte de antrenare în repo.
 
-Pași făcuți:
+Pași folosiți:
 
 1. Plugin-ul oficial RunPod instalat în Claude Code
    (`claude plugin marketplace add runpod/runpod-plugins-official` +
@@ -240,7 +276,8 @@ Pași făcuți:
 3. Proiectul urcat cu `rsync` (fără `.venv`, `.git`, dataset).
 4. Datasetul arhivat cu `tar` (1.3 GB) și urcat cu `rsync`; extras pe pod.
 5. Antrenare în background cu `setsid nohup`, log în `/workspace/train.log`.
-6. Rezultatele descărcate cu `rsync` în `weights/` și `runs/`.
+6. Eventualele artefacte locale se descarcă cu `rsync` în `weights/` și
+   `runs/`; nu se comit.
 
 Comanda de antrenare pe GPU:
 
@@ -296,13 +333,13 @@ weights/ocr.onnx               # ONNX, batch dinamic
 weights/ocr_export_meta.json   # charset, nume input/output, diferențe vs eager
 ```
 
-Verificat local: TorchScript dă diferență **0** față de modelul eager, ONNX are
-diferență maximă **~9e-5**, iar textele decodate sunt identice pe imagini
-reale, pentru batch 1/2/3/7.
+Scriptul compară TorchScript/ONNX cu modelul eager și scrie diferențele în
+`weights/ocr_export_meta.json`. Fișierele exportate și meta sunt locale; nu sunt
+comise și nu publicăm aici valori fără un export reproductibil.
 
 Semnătura ONNX:
 - input `images`: `float32`, shape `(batch, 1, H, W)` cu H×W din checkpoint
-  (modelul final: **40×192**), normalizat la `[-1, 1]`
+  (configurația de domeniu: **40×192**), normalizat la `[-1, 1]`
   (adică exact tensorul din `image_to_tensor(prepare_image(img))`);
 - output `log_probs`: `(T, batch, 63)`, `T = W/4 - 1` (47 pentru 192);
 - decodare: `greedy_decode(log_probs, idx_to_char)` din `perception.crnn_ocr`
@@ -324,7 +361,7 @@ python -m training.train_ocr --device cuda --batch-size 128 --workers 8 \
 ### Teste
 
 ```bash
-pytest tests/test_ocr.py -q     # 11 teste
+pytest tests/test_ocr.py tests/test_eval_ocr.py tests/test_plots.py -q
 ```
 
 ---
@@ -337,19 +374,21 @@ perception/crnn_ocr.py          # modelul CRNN, preprocesare, greedy decode, TTA
 training/train_ocr.py           # antrenare, metrici, early stopping, checkpoint
 training/data/ocr_dataset.py    # scanare dataset, split, augmentări, collate lungimi variabile
 training/data/synthetic.py      # generator CAPTCHA în stilul real (fonturi, umbră, overlap)
-scripts/eval_ocr.py             # evaluare pe folder / o imagine cu răspuns cunoscut
+scripts/eval_ocr.py             # evaluare folder/imagine, split/domain/TTA
 scripts/export_ocr.py           # export TorchScript + ONNX
-training/plots.py               # + plot_ocr_curves() pentru curbele de învățare
-tests/test_ocr.py               # 11 teste unitare
-training/README.md              # secțiunea OCR (comenzi + rezultate)
+training/plots.py               # plot_ocr_curves() + plot_ocr_stages() pentru loguri locale
+tests/test_ocr.py               # teste OCR
+tests/test_eval_ocr.py          # teste pentru split/domain/TTA
+tests/test_plots.py             # teste pentru curbele pe etape
+training/README.md              # secțiunea OCR (comenzi)
 
-weights/ocr.pt                  # modelul final (git-ignored)
-weights/ocr_best.pt             # cel mai bun checkpoint de validare
-weights/ocr_chars.json          # alfabetul, cu blank=0
-weights/ocr_meta.json           # metricile finale
-runs/ocr_log.csv                # o linie per epoch
-runs/ocr_test_predictions.csv   # truth vs prediction pe test
-runs/plots/ocr_curves.png       # loss / exact-match / CER
+weights/ocr.pt                  # checkpoint local (git-ignored)
+weights/ocr_best.pt             # cel mai bun checkpoint de validare (local)
+weights/ocr_chars.json          # alfabetul, cu blank=0 (local)
+weights/ocr_meta.json           # metrici locale (git-ignored)
+runs/ocr_log.csv                # o linie per epoch (local)
+runs/ocr_test_predictions.csv   # truth vs prediction pe test (local)
+runs/plots/ocr_curves.png       # loss / exact-match / CER (local)
 ```
 
 ---
@@ -363,14 +402,15 @@ runs/plots/ocr_curves.png       # loss / exact-match / CER
   `distorted-word` sau alte clase cu text; acelea cer alt tip de OCR.
 - **TTA-ul e doar în Python** (`OCR.read()`); exportul ONNX conține view-ul
   unic. Pentru TTA cu ONNX, rulează cele 3 view-uri și fuzionează rezultatele.
-- **Imaginea reală de pe 2captcha a fost folosită doar la test**, niciodată în
-  antrenare (este identică la fiecare încărcare; antrenarea pe ea ar fi
-  hardcodare, interzisă de regulament).
+- **Interdicție de hardcodare:** imaginea reală de pe 2captcha este folosită
+  doar la test, niciodată în antrenare. Nu copiați imaginea în dataset, nu o
+  adăugați la `--extra-root` și nu generați date care vizează exact textul ei.
 - **Integrarea în solveri** (`solvers/normal.py`, `solvers/mtcaptcha.py`) nu e
   făcută — `perception/ocr.py` e interfața gata de folosit.
-- **Curbe de învățare**: `docs/ocr_learning_curves.png` (modelul clasic),
-  `docs/ocr_real_learning_curves.png` (adaptarea pe domeniul real, pe etape) și
-  `runs/plots/` (regenerate la fiecare antrenare).
+- **Curbe:** `runs/plots/ocr_curves.png` se generează local după un run real;
+  nu este comisă. `training/plots.py::plot_ocr_stages` poate desena loguri
+  locale pe etape, dar nu există în repo o figură sau metrici pentru modelul
+  adaptat.
 - Modelul poate fi îmbunătățit cu un backbone pretrained, dar pentru 8 GB și
   timpul disponibil, CRNN-ul antrenat de la zero e alegerea corectă.
 
@@ -385,10 +425,11 @@ runs/plots/ocr_curves.png       # loss / exact-match / CER
 - **blank** — clasă specială CTC pentru „nimic aici"; se elimină la decodare.
 - **greedy decode** — decodare simplă: argmax pe fiecare pas, colapsă repetiții,
   scoate blank.
-- **exact-match** — procentul de CAPTCHA-uri citite perfect (toate cele 6
-  caractere).
+- **exact-match** — procentul de CAPTCHA-uri citite perfect (toate
+  caracterele).
 - **CER** — Character Error Rate: distanța Levenshtein împărțită la numărul de
-  caractere reale; 1.1% înseamnă ~0.07 greșeli per CAPTCHA.
+  caractere reale.
 - **MPS** — backend-ul PyTorch pentru GPU-ul Apple Silicon.
-- **aux loss** — pierderea auxiliară pe 6 poziții fixe, folosită doar la
-  antrenare ca să spargă colapsul CTC.
+- **aux loss** — pierderea auxiliară pe poziții fixe, folosită doar la
+  antrenare ca să spargă colapsul CTC; se activează doar când toate etichetele
+  au aceeași lungime.

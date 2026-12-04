@@ -148,17 +148,17 @@ nu ai nevoie de manifest. Opțiuni utile:
 - `--val-fraction` / `--test-fraction` (implicit 3% fiecare)
 - `--patience 6` — early stopping pe exact-match-ul de validare
 
-Pe M2 8 GB merge cu ~170 img/s (batch 64), deci un epoch pe 60k imagini durează
-câteva minute. Antrenarea completă e de ordinul orelor, nu al zilelor.
+Antrenarea completă este practică pe GPU; pe CPU/MPS este lentă. Nu publicăm
+cifre de throughput fără un benchmark reproductibil în repo.
 
 > **De ce `--aux-weight`:** CTC pur cade ușor într-o soluție constantă pe seturi
-> mari (loss ~4.2, exact-match 0). Pierderea auxiliară de clasificare pe cele 6
-> poziții fixe (implicit `0.5`) dă supervizare densă și sparge acel optim;
+> mari. Pierderea auxiliară de clasificare pe poziții fixe (implicit `0.5`) dă
+> supervizare densă și sparge acel optim;
 > modelul rămâne CRNN+CTC, iar inferența folosește CTC. Cu `--aux-weight 0`
 > revii la CTC pur. Se activează doar dacă toate etichetele au aceeași lungime.
 
-Pe un GPU (RunPod RTX 4090/4500) antrenarea completă pe ~94k imagini durează
-~20–30 min la batch 128 cu `--workers 8`.
+Pe un GPU (RunPod) antrenarea completă este practică; pe CPU/MPS nu este
+recomandată.
 
 Produce:
 
@@ -184,36 +184,38 @@ reader.read_result(img)                 # -> OCRResult(text=..., confidence=...)
 
 Intrarea poate fi orice crop RGB/L: `prepare_image` face grayscale,
 autocontrast și resize cu păstrarea aspectului (pad negru la dimensiunea din
-checkpoint; modelul final folosește **40×192**).
+checkpoint; configurația de domeniu folosește **40×192**).
 
 `OCR.read()` folosește **TTA 3 view-uri** (original + median3 + invert) și
 fuzionează pe fiecare poziție după probabilitate; `read_batch()` rămâne
 view-ul unic, rapid.
 
-### Rezultate de referință (RunPod RTX PRO 4500)
+### Evaluare
 
-Run complet: 93.997 train / 3.000 val / 3.000 test, batch 128, `lr=1e-3`,
-`--aux-weight 0.5`, max 60 epoci, early stopping la 24 (best la 16).
+Nu publicăm cifre de exactitate/CER/viteză fără checkpoint și predicții
+comise. După un run real, rulează comenzile din `OCR.md` §2, de exemplu:
 
-```text
-test exact-match: 93.63%
-test CER:          1.10%
-best val EM:       94.40%
+```bash
+python -m scripts.eval_ocr --weights weights/ocr.pt \
+    --root "dataset/dataset/classic character CAPTCHA" --split test --tta
 ```
 
-Pe M2 (inferență): ~80 img/s batch 1 pe MPS, ~124 img/s pe CPU. Pentru un
-singur CAPTCHA, ambele sunt mult sub timpul de rezolvare al agentului.
+Pentru split-ul combinat real + sintetic folosește `--extra-root` și
+`--domain real|all`; pentru un holdout sintetic separat, `--split all --tta`.
+Rezultatele se scriu local în `weights/ocr_meta.json` și
+`runs/ocr_test_predictions.csv`.
 
 ### Domeniu real (2captcha Normal)
 
 Site-ul real folosește litere **albe cu contur roșu și umbră 3D**, fundal cu
-puncte, **5 caractere** și un font greu (Arial Black-like). Pentru asta:
+puncte, text scurt (de obicei 5 caractere) și un font greu (Arial Black-like).
+Pentru asta:
 
 1. **Lungimi variabile 4–7**: `collate_ocr_batch` pad-ează etichetele și trimite
    `target_lengths` la CTC; head-ul auxiliar se dezactivează când lungimile
    diferă.
-2. **Date sintetice** (`training/data/synthetic.py`), opțional în mai multe
-   procese, apoi mixate cu datasetul prin `--extra-root`:
+2. **Date sintetice** (`training/data/synthetic.py`), generate apoi mixate cu
+   datasetul prin `--extra-root`:
 
 ```bash
 python -m training.data.synthetic --out /workspace/data/synthetic_style \
@@ -233,17 +235,19 @@ python -m training.train_ocr \
 ```
 
 Opțiuni utile de generator: `--spacing-min/-max` (overlap), `--shadow-prob`,
-`--uppercase-prob`, `--require-char`, `--require-bigram` (hard-example
-mining), `--dots-min/-max`.
+`--uppercase-prob`, `--dots-min/-max`. `--require-char` / `--require-bigram`
+sunt pentru hard-example mining **generic** (clase de caractere confundabile),
+nu pentru a forța un șir live fix.
 
-**Rezultate:** 2captcha `W9H5K` citit corect, 97.37% pe rândurile reale
-held-out, 95.3% TTA pe split-ul clasic. Imaginea reală de pe 2captcha a fost
-folosită **doar la test**, niciodată la antrenare.
+**Interdicție de hardcodare:** imaginea reală de pe 2captcha a fost folosită
+doar la test, niciodată la antrenare. Nu o copia în dataset/`--extra-root` și
+nu genera date care vizează exact textul ei.
 
 ## Reguli de care să nu uiți
 
 - **Fără flip / rotație** la augmentări: strică `inverted-letter` și
   `rotated-letter` (vezi `training/data/datasets.py`).
-- **Nu antrenezi pe CPU**: durează zile. Folosește RunPod (permis de regulament).
+- **Nu antrenezi pe CPU**: run-ul complet este mult prea lent. Folosește un GPU
+  (RunPod este permis de regulament).
 - `dataset/`, `weights/` și `runs/` nu se pun în git.
 - Dacă schimbi numele unei clase, schimbi doar `CLASS_SPECS` din `parsers.py`.

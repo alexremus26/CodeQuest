@@ -65,13 +65,19 @@ def resolve_device(name: str) -> torch.device:
     return torch.device("cpu")
 
 
-def check_model_device(model: nn.Module, device: torch.device) -> torch.device:
-    """Fall back to CPU if the backend cannot run the architecture."""
+def check_model_device(
+    model: nn.Module,
+    device: torch.device,
+    *,
+    img_height: int = IMG_HEIGHT,
+    img_width: int = IMG_WIDTH,
+) -> torch.device:
+    """Fall back to CPU if the backend cannot run the configured input size."""
     if device.type != "mps":
         return device
     try:
         with torch.no_grad():
-            model(torch.zeros(1, 1, IMG_HEIGHT, IMG_WIDTH, device=device))
+            model(torch.zeros(1, 1, img_height, img_width, device=device))
         return device
     except RuntimeError as error:
         print(f"WARNING: MPS cannot run this model ({error}); using CPU.")
@@ -398,7 +404,12 @@ def main(argv: list[str] | None = None) -> None:
             )
         print(f"Initialized weights from {args.init}")
     model.to(device)
-    device = check_model_device(model, device)
+    device = check_model_device(
+        model,
+        device,
+        img_height=args.img_height,
+        img_width=args.img_width,
+    )
     ctc_device = choose_ctc_device(device)
 
     criterion = nn.CTCLoss(blank=0, zero_infinity=True)
