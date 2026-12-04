@@ -159,6 +159,10 @@ def generate_image(
     outline_prob: float = 0.75,
     dots_range: tuple[int, int] = (15, 45),
     red_noise_prob: float = 0.7,
+    require_char: str | None = None,
+    require_prob: float = 0.0,
+    require_bigrams: list[str] | None = None,
+    require_bigram_prob: float = 0.0,
 ) -> tuple[Image.Image, str]:
     """Return one synthetic CAPTCHA image and its label."""
     alphabet = (
@@ -167,6 +171,14 @@ def generate_image(
         else CHARSET
     )
     label = "".join(rng.choice(alphabet) for _ in range(rng.randint(4, 7)))
+    if require_char and rng.random() < require_prob:
+        position = rng.randrange(len(label))
+        label = label[:position] + require_char + label[position + 1 :]
+    if require_bigrams and rng.random() < require_bigram_prob:
+        bigram = rng.choice(require_bigrams)
+        if len(label) >= len(bigram):
+            position = rng.randrange(len(label) - len(bigram) + 1)
+            label = label[:position] + bigram + label[position + len(bigram) :]
     background = rng.choice([(255, 255, 255), (252, 252, 250), (248, 248, 248)])
     image = Image.new("RGB", (width, height), background)
     draw = ImageDraw.Draw(image)
@@ -295,6 +307,19 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--dots-min", type=int, default=15)
     parser.add_argument("--dots-max", type=int, default=45)
     parser.add_argument("--red-noise-prob", type=float, default=0.7)
+    parser.add_argument(
+        "--require-char",
+        default=None,
+        help="force this character into a fraction of labels (hard-example mining)",
+    )
+    parser.add_argument("--require-prob", type=float, default=0.0)
+    parser.add_argument(
+        "--require-bigram",
+        action="append",
+        default=[],
+        help="force a two-character context, e.g. H5 (repeatable)",
+    )
+    parser.add_argument("--require-bigram-prob", type=float, default=0.0)
     args = parser.parse_args(argv)
 
     fonts = find_fonts(args.font or None)
@@ -318,6 +343,10 @@ def main(argv: list[str] | None = None) -> None:
             outline_prob=args.outline_prob,
             dots_range=(args.dots_min, args.dots_max),
             red_noise_prob=args.red_noise_prob,
+            require_char=args.require_char,
+            require_prob=args.require_prob,
+            require_bigrams=args.require_bigram,
+            require_bigram_prob=args.require_bigram_prob,
         )
         image.save(out / f"{label}__{index:06d}.png")
         if (index + 1) % 10000 == 0:

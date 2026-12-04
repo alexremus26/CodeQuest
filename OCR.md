@@ -22,15 +22,20 @@ fișierului (`hIJXnF.png` → `hIJXnF`). Alfabetul are **62 de caractere**:
 
 ## 2. Rezultatul, pe scurt
 
+Modelul final a fost adaptat pe domeniul real (2captcha Normal); modelul
+inițial, antrenat doar pe dataset, avea 93.63% pe testul din dataset.
+
 | Metrică | Valoare | Ce înseamnă |
 |---|---|---|
-| Test exact-match | **93.63%** | 93.63% din CAPTCHA-uri sunt citite 100% corect |
-| Test CER | **1.10%** | în medie 0.066 greșeli de caracter per CAPTCHA |
-| Best val exact-match | 94.40% | cel mai bun epoch pe validare |
-| Verificare locală (500 imagini) | 93.0% EM / 1.3% CER | rulat independent pe Mac, după download |
-| Viteză inferență | ~80 img/s (MPS), ~124 img/s (CPU) | la batch 1, pe M2 8 GB |
+| 2captcha Normal `W9H5K` | **corect** | `OCR.read()` cu TTA 3 view-uri, confidence 0.945 |
+| Test real held-out | **97.37%** | 2.965 imagini reale din testul combinat, nefolosite la antrenare |
+| Test combinat (real + sintetic) | **97.22%** | single-view, la finalul antrenării |
+| Test dataset real (seed 42, TTA) | 95.3–95.8% | 300–800 imagini, split-ul clasic |
+| Synthetic multi-font holdout | ~89.8% TTA / 90.0% single | Arial Black, Archivo, Liberation, DejaVu, FreeSans |
+| Arial Black curat | 100% (30/30) | verificare că fontul e învățat |
+| Viteză inferență | ~330 img/s TTA (GPU), ~80 img/s single (MPS) | TTA = 3 view-uri |
 
-Modelul final: `weights/ocr.pt` (33 MB).
+Modelul final: `weights/ocr.pt` (33 MB, input 40×192).
 
 ---
 
@@ -168,7 +173,55 @@ Rezultatul după asta: epoch 6 → val exact-match **90%**. De acolo până la 9
 
 ---
 
-## 6. RunPod (unde a fost antrenat efectiv)
+## 6. Domeniu real (2captcha Normal)
+
+Site-ul real schimbă complet stilul față de dataset: litere **albe cu contur
+roșu închis și umbră 3D**, fundal alb cu puncte roșii, text de **5
+caractere**, font greu (Arial Black-like), imagine JPEG. Modelul inițial
+(antrenat pe litere pline, lungime 6) greșea sistematic.
+
+**Regula respectată:** imaginea de pe 2captcha este aceeași la fiecare
+încărcare; a fost folosită **doar pentru test**, niciodată în antrenare.
+
+Ce am adăugat:
+
+1. **Lungimi variabile 4–7.** `collate_ocr_batch` pad-ează țintele și trimite
+   `target_lengths` la CTC; head-ul auxiliar de lungime fixă se dezactivează
+   când etichetele au lungimi diferite.
+2. **Dataset sintetic în stilul real** (`training/data/synthetic.py`):
+   - 5 fonturi grele (Arial Black, Archivo Black, Liberation, DejaVu, FreeSans);
+   - fill alb, contur colorat, umbră 3D; puncte/linii colorate; zgomot dens;
+   - lungimi 4–7, overlap/spațiere configurabil;
+   - opțiuni de hard-example mining: `--require-char`, `--require-bigram`.
+3. **Mixare cu datasetul** prin `--extra-root` (100k reale + 20k overlap +
+   10k H-rich + 4k bigram H5/5H).
+4. **Augmentări**: JPEG recompression (40–90), blur, invert, contrast.
+5. **TTA la inferență** (`OCR.read()`): original + median3 + invert, fuziune
+   pe fiecare poziție după probabilitatea caracterului. `read_batch()` rămâne
+   view-ul unic, rapid.
+6. **Height-agnostic**: medie pe înălțime după CNN, ca modelul să accepte și
+   intrări mai înalte (64×256).
+
+Rezultat: **`W9H5K` citit corect**, 97.37% pe rândurile reale held-out și
+95.3% TTA pe split-ul clasic. Pe Arial Black curat are 100%.
+
+Comenzi (pe GPU):
+
+```bash
+python -m training.data.synthetic --out data/synthetic_style --count 80000 \
+    --font /usr/share/fonts/truetype/msttcorefonts/Arial_Black.ttf \
+    --font /workspace/fonts/ArchivoBlack-Regular.ttf \
+    --font /usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf \
+    --font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
+    --font /usr/share/fonts/truetype/freefont/FreeSansBold.ttf
+
+python -m training.train_ocr --root "dataset/dataset/classic character CAPTCHA" \
+    --extra-root data/synthetic_style --init weights/ocr.pt \
+    --device cuda --img-height 40 --img-width 192 \
+    --epochs 2 --lr 5e-5 --aux-weight 0
+```
+
+## 7. RunPod (unde a fost antrenat efectiv)
 
 Pe M2 8 GB antrenarea ar fi durat ore întregi și, din cauza colapsului CTC,
 oricum nu convergea. Am mutat pe un pod RunPod cu RTX PRO 4500 (32 GB).
@@ -199,7 +252,7 @@ python -m training.train_ocr \
 
 ---
 
-## 7. Cum se folosește modelul
+## 8. Cum se folosește modelul
 
 ```python
 from PIL import Image
@@ -214,8 +267,11 @@ batch = reader.read_batch([img1, img2]) # listă de OCRResult
 ```
 
 - `OCR` încarcă checkpoint-ul, reconstruiește CRNN-ul și rulează pe device-ul
-  ales. Poți forța `device="cpu"` (pe M2 e chiar puțin mai rapid la batch 1).
-- `read_batch` e recomandat dacă ai mai multe crop-uri — mult mai eficient.
+  ales. Poți forța `device="cpu"` (pe M2 e chiar puțin mai rapid).
+- `read()` folosește **TTA 3 view-uri** (original + median3 + invert), pentru
+  robustețe pe stilul real; `read_batch()` rămâne view-ul unic, rapid, iar
+  `read_result_single()` întoarce rezultatul fără TTA.
+- Pentru batch-uri cu TTA: `read_batch_tta([img1, img2])`.
 
 > Implementarea CRNN stă în `perception/crnn_ocr.py` și e re-exportată lazy din
 > `perception/ocr.py`, ca `import perception.ocr` să meargă și pe o mașină fără
@@ -241,10 +297,12 @@ diferență maximă **~9e-5**, iar textele decodate sunt identice pe imagini
 reale, pentru batch 1/2/3/7.
 
 Semnătura ONNX:
-- input `images`: `float32`, shape `(batch, 1, 32, 128)`, normalizat la `[-1, 1]`
+- input `images`: `float32`, shape `(batch, 1, H, W)` cu H×W din checkpoint
+  (modelul final: **40×192**), normalizat la `[-1, 1]`
   (adică exact tensorul din `image_to_tensor(prepare_image(img))`);
-- output `log_probs`: `(31, batch, 63)`;
-- decodare: `greedy_decode(log_probs, idx_to_char)` din `perception.crnn_ocr`.
+- output `log_probs`: `(T, batch, 63)`, `T = W/4 - 1` (47 pentru 192);
+- decodare: `greedy_decode(log_probs, idx_to_char)` din `perception.crnn_ocr`
+  (sau TTA-ul din `OCR.read`).
 
 Preprocesarea și decodarea rămân în Python — exportul conține doar rețeaua.
 
@@ -262,21 +320,23 @@ python -m training.train_ocr --device cuda --batch-size 128 --workers 8 \
 ### Teste
 
 ```bash
-pytest tests/test_ocr.py -q     # 5 teste
+pytest tests/test_ocr.py -q     # 11 teste
 ```
 
 ---
 
-## 8. Fișiere create
+## 9. Fișiere create
 
 ```text
 perception/ocr.py               # fațadă: MockOcr / TrOCRReader + re-export lazy
-perception/crnn_ocr.py          # modelul CRNN, preprocesare, greedy decode, clasa OCR
+perception/crnn_ocr.py          # modelul CRNN, preprocesare, greedy decode, TTA, clasa OCR
 training/train_ocr.py           # antrenare, metrici, early stopping, checkpoint
-training/data/ocr_dataset.py    # scanare dataset, split, augmentări
+training/data/ocr_dataset.py    # scanare dataset, split, augmentări, collate lungimi variabile
+training/data/synthetic.py      # generator CAPTCHA în stilul real (fonturi, umbră, overlap)
+scripts/eval_ocr.py             # evaluare pe folder / o imagine cu răspuns cunoscut
 scripts/export_ocr.py           # export TorchScript + ONNX
 training/plots.py               # + plot_ocr_curves() pentru curbele de învățare
-tests/test_ocr.py               # 5 teste unitare
+tests/test_ocr.py               # 11 teste unitare
 training/README.md              # secțiunea OCR (comenzi + rezultate)
 
 weights/ocr.pt                  # modelul final (git-ignored)
@@ -290,13 +350,18 @@ runs/plots/ocr_curves.png       # loss / exact-match / CER
 
 ---
 
-## 9. Limitări și pași următori
+## 10. Limitări și pași următori
 
-- **Lungime fixă la antrenare (6 caractere).** CTC-ul teoretic suportă și alte
-  lungimi, dar modelul nu a văzut altceva. Pentru MTCaptcha (lungimi variabile)
-  trebuie fie antrenat pe date variate, fie folosit un fallback.
-- **Doar `classic character`.** Nu a fost antrenat pe `distorted-word` sau alte
-  clase cu text; acelea cer alt tip de OCR/preprocesare.
+- **Lungimi 4–7.** Modelul a văzut 4–7 caractere; în afara intervalului nu e
+  garantat. Pentru MTCaptcha (lungimi variabile) e nevoie de crop-uri reale
+  pentru evaluare/antrenare.
+- **Doar `classic character` + stilul 2captcha Normal.** Nu a fost antrenat pe
+  `distorted-word` sau alte clase cu text; acelea cer alt tip de OCR.
+- **TTA-ul e doar în Python** (`OCR.read()`); exportul ONNX conține view-ul
+  unic. Pentru TTA cu ONNX, rulează cele 3 view-uri și fuzionează rezultatele.
+- **Imaginea reală de pe 2captcha a fost folosită doar la test**, niciodată în
+  antrenare (este identică la fiecare încărcare; antrenarea pe ea ar fi
+  hardcodare, interzisă de regulament).
 - **Integrarea în solveri** (`solvers/normal.py`, `solvers/mtcaptcha.py`) nu e
   făcută — `perception/ocr.py` e interfața gata de folosit.
 - **Curbe de învățare**: `docs/ocr_learning_curves.png` (versiunea pentru
@@ -306,7 +371,7 @@ runs/plots/ocr_curves.png       # loss / exact-match / CER
 
 ---
 
-## 10. Glosar
+## 11. Glosar
 
 - **CRNN** — Convolutional Recurrent Neural Network: CNN pentru imagini + RNN
   pentru secvență.

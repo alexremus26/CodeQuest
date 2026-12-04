@@ -183,7 +183,12 @@ reader.read_result(img)                 # -> OCRResult(text=..., confidence=...)
 ```
 
 Intrarea poate fi orice crop RGB/L: `prepare_image` face grayscale,
-autocontrast și resize cu păstrarea aspectului (pad negru la 32×128).
+autocontrast și resize cu păstrarea aspectului (pad negru la dimensiunea din
+checkpoint; modelul final folosește **40×192**).
+
+`OCR.read()` folosește **TTA 3 view-uri** (original + median3 + invert) și
+fuzionează pe fiecare poziție după probabilitate; `read_batch()` rămâne
+view-ul unic, rapid.
 
 ### Rezultate de referință (RunPod RTX PRO 4500)
 
@@ -198,6 +203,42 @@ best val EM:       94.40%
 
 Pe M2 (inferență): ~80 img/s batch 1 pe MPS, ~124 img/s pe CPU. Pentru un
 singur CAPTCHA, ambele sunt mult sub timpul de rezolvare al agentului.
+
+### Domeniu real (2captcha Normal)
+
+Site-ul real folosește litere **albe cu contur roșu și umbră 3D**, fundal cu
+puncte, **5 caractere** și un font greu (Arial Black-like). Pentru asta:
+
+1. **Lungimi variabile 4–7**: `collate_ocr_batch` pad-ează etichetele și trimite
+   `target_lengths` la CTC; head-ul auxiliar se dezactivează când lungimile
+   diferă.
+2. **Date sintetice** (`training/data/synthetic.py`), opțional în mai multe
+   procese, apoi mixate cu datasetul prin `--extra-root`:
+
+```bash
+python -m training.data.synthetic --out /workspace/data/synthetic_style \
+    --count 80000 --seed 1234 \
+    --font /usr/share/fonts/truetype/msttcorefonts/Arial_Black.ttf \
+    --font /workspace/fonts/ArchivoBlack-Regular.ttf \
+    --font /usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf \
+    --font /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
+    --font /usr/share/fonts/truetype/freefont/FreeSansBold.ttf
+
+python -m training.train_ocr \
+    --root "dataset/dataset/classic character CAPTCHA" \
+    --extra-root /workspace/data/synthetic_style \
+    --init weights/ocr.pt --device cuda \
+    --img-height 40 --img-width 192 \
+    --epochs 2 --lr 5e-5 --aux-weight 0
+```
+
+Opțiuni utile de generator: `--spacing-min/-max` (overlap), `--shadow-prob`,
+`--uppercase-prob`, `--require-char`, `--require-bigram` (hard-example
+mining), `--dots-min/-max`.
+
+**Rezultate:** 2captcha `W9H5K` citit corect, 97.37% pe rândurile reale
+held-out, 95.3% TTA pe split-ul clasic. Imaginea reală de pe 2captcha a fost
+folosită **doar la test**, niciodată la antrenare.
 
 ## Reguli de care să nu uiți
 

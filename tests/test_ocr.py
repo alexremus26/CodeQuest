@@ -98,6 +98,23 @@ def test_synthetic_generator_produces_variable_lengths(tmp_path) -> None:
         assert set(label) <= set(CHARSET)
 
 
+def test_tta_fusion_prefers_more_confident_character() -> None:
+    fused = OCR._fuse(
+        [
+            [("W", 0.9), ("9", 0.8), ("l", 0.6), ("5", 0.9), ("K", 0.9)],
+            [("W", 0.9), ("9", 0.93), ("l", 0.58), ("5", 0.8), ("K", 0.9)],
+            [("W", 0.97), ("3", 0.65), ("H", 0.85), ("5", 0.8), ("K", 0.9)],
+        ]
+    )
+    assert fused.text == "W9H5K"
+
+
+def test_crnn_accepts_taller_inputs() -> None:
+    model = CRNN(63)
+    log_probs = model(torch.zeros(1, 1, 64, 256))
+    assert log_probs.shape == (63, 1, 63)
+
+
 def test_checkpoint_roundtrip(tmp_path) -> None:
     chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
     model = CRNN(len(chars) + 1)
