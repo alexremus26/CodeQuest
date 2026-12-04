@@ -32,8 +32,12 @@ unknown rejection/acceptance se folosește `labels_ood.csv`. Nu prezenta
 respingerea unui text real ca „eroare semantică” când profilul evaluat este
 intenționat OOD.
 
-`data/real_eval/hashes.sha256` conține hash-urile tuturor fixturelor, pentru ca
-training worker-ul să le excludă. Nu am modificat `training/`.
+`data/real_eval/hashes.sha256` conține hash-urile tuturor fixturelor, pentru
+verificare manuală și tooling extern. `training/data/other.py` respinge
+directorul `data/real_eval` și copiile byte-identice când sunt folosite ca
+`other`; builder-ul de manifest nu citește acest fișier și nu exclude automat
+fixture-urile din rândurile CAPTCHA. Nu adăuga aceste crop-uri în manifestul de
+antrenare.
 
 ## Formatul datelor
 
@@ -43,7 +47,7 @@ Directorul de crop-uri poate arăta așa:
 data/real_eval/
 ├── labels.csv          # semantic, n=2
 ├── labels_ood.csv      # OOD, n=6; toate unknown
-├── hashes.sha256       # pentru excluderea din training
+├── hashes.sha256       # verificare manuală / tooling extern
 ├── normal_2captcha_w9h5k.jpg
 ├── unknown_2captcha_click_example.jpg
 ├── public_cloudflare_turnstile_widget.png
@@ -280,13 +284,9 @@ selectori DOM în logica de clasificare.
 5. Când raportezi rezultate, spune clar că sunt pe crop-uri reale separate, nu
    pe split-ul `test` din dataset.
 
-`data/` este în `.gitignore`. Dacă vrei să versionezi fixture-urile de test,
-folosește explicit:
-
-```bash
-git add -f data/real_eval/normal_2captcha_w9h5k.jpg data/real_eval/labels.csv \
-    data/real_eval/README.md
-```
+`.gitignore` ignoră conținutul din `data/`, cu excepția `data/real_eval/`, care
+este versionat explicit. Nu este nevoie de `git add -f` pentru aceste
+fixture-uri.
 
 ## Teste
 

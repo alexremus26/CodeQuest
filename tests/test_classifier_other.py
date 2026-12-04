@@ -906,7 +906,7 @@ def test_tiny_checkpoint_matches_inference_decision_rule(tmp_path: Path):
     from scripts.eval_classifier_holdout import apply_decision
 
     weights, class_map_path = _write_tiny_efficientnet_checkpoint(tmp_path)
-    checkpoint = torch.load(weights, map_location="cpu")
+    checkpoint = torch.load(weights, map_location="cpu", weights_only=True)
     expected_threshold = checkpoint["unknown_threshold"]
 
     classifier = CaptchaClassifier(

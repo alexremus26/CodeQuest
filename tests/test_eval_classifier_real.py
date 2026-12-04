@@ -7,6 +7,7 @@ Nu se raportează metrici ale checkpointului.
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from scripts.eval_classifier_real import (
     Prediction,
     append_label_row,
     build_eval_config,
+    download_normal_crop,
     evaluate,
     extract_normal_crop_url,
     guard_eval_paths,
@@ -28,6 +30,7 @@ from scripts.eval_classifier_real import (
     parse_thresholds,
     predict_samples,
     read_checkpoint_provenance,
+    resolve_checkpoint_provenance,
     resolve_input_size,
     summarize,
     validate_expected_labels,
@@ -209,6 +212,33 @@ def test_load_labels_rejects_duplicates(tmp_path: Path):
     )
     with pytest.raises(ValueError, match="duplicat"):
         load_labels(labels, crops)
+
+
+def test_real_eval_fixture_hashes_match_manifest():
+    root = Path(__file__).resolve().parents[1]
+    lines = (root / "data" / "real_eval" / "hashes.sha256").read_text(
+        encoding="utf-8"
+    ).splitlines()
+    assert lines
+    for line in lines:
+        digest, relative = line.split(None, 1)
+        path = root / relative.strip()
+        assert path.is_file(), path
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
+
+
+def test_load_labels_rejects_absolute_training_image_path(tmp_path: Path):
+    dataset_image = _write_crop(tmp_path / "dataset" / "crop.png", (10, 20, 30))
+    labels = tmp_path / "labels.csv"
+    labels.write_text(
+        "image,class_key\n"
+        f"{dataset_image},alpha\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="antrenare/dataset"):
+        load_labels(labels, tmp_path)
+    samples = load_labels(labels, tmp_path, allow_training_paths=True)
+    assert samples[0].expected == "alpha"
 
 
 def test_load_labels_rejects_missing_crop(tmp_path: Path):
@@ -482,6 +512,83 @@ def test_read_checkpoint_provenance_checkpoint_wins(tmp_path: Path):
     assert provenance["checkpoint_threshold_source"] == "checkpoint.unknown_threshold"
     assert provenance["checkpoint_input_size"] == 320
     assert provenance["checkpoint_input_size_source"] == "checkpoint.input_size"
+
+
+def test_resolve_checkpoint_provenance_prefers_checkpoint_over_stale_meta(
+    tmp_path: Path,
+):
+    import torch
+
+    weights = tmp_path / "classifier.pt"
+    torch.save(
+        {"input_size": 64, "unknown_threshold": 0.7},
+        weights,
+    )
+    (tmp_path / "model_meta.json").write_text(
+        json.dumps({"input_size": 224, "unknown_threshold": 0.9}),
+        encoding="utf-8",
+    )
+
+    provenance = resolve_checkpoint_provenance(weights)
+
+    assert provenance["checkpoint_input_size"] == 64
+    assert provenance["checkpoint_input_size_source"] == "checkpoint.input_size"
+    assert provenance["checkpoint_unknown_threshold"] == pytest.approx(0.7)
+    assert provenance["checkpoint_threshold_source"] == "checkpoint.unknown_threshold"
+    assert resolve_input_size(None, provenance["checkpoint_input_size"]) == 64
+
+
+def test_fetch_bytes_uses_stdlib_urllib(monkeypatch):
+    import urllib.request
+
+    import scripts.eval_classifier_real as mod
+
+    captured = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def read(self):
+            return b"payload"
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["timeout"] = timeout
+        return Response()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    assert mod._fetch_bytes("https://example.test/x", timeout=5.0) == b"payload"
+    assert captured == {"url": "https://example.test/x", "timeout": 5.0}
+
+
+def test_download_normal_crop_uses_stdlib_fetch(tmp_path: Path, monkeypatch):
+    import io
+
+    import scripts.eval_classifier_real as mod
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (20, 10), "white").save(buffer, format="PNG")
+    image_bytes = buffer.getvalue()
+
+    def fake_fetch(url, *, timeout, session=None):
+        if url.endswith("/demo/normal"):
+            return b'<img alt="normal captcha example" src="captcha.png"/>'
+        return image_bytes
+
+    monkeypatch.setattr(mod, "_fetch_bytes", fake_fetch)
+    path, image_url = download_normal_crop(
+        tmp_path,
+        page_url="https://example.test/demo/normal",
+    )
+
+    assert path.is_file()
+    assert image_url == "https://example.test/demo/captcha.png"
+    labels = (tmp_path / "labels.csv").read_text(encoding="utf-8")
+    assert "normal_2captcha_w9h5k.jpg,classic_character" in labels
 
 
 def test_build_eval_config_separates_thresholds():

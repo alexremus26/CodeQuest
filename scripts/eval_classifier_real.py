@@ -258,7 +258,12 @@ def resolve_image_path(
     )
 
 
-def load_labels(labels_path: str | Path, crop_dir: str | Path) -> list[LabeledCrop]:
+def load_labels(
+    labels_path: str | Path,
+    crop_dir: str | Path,
+    *,
+    allow_training_paths: bool = False,
+) -> list[LabeledCrop]:
     """Încarcă etichetele CSV/TSV/JSON/JSONL pentru un director de crop-uri."""
     labels_path = Path(labels_path)
     crop_dir = Path(crop_dir)
@@ -290,6 +295,12 @@ def load_labels(labels_path: str | Path, crop_dir: str | Path) -> list[LabeledCr
         note = str(_get_field(item, NOTE_KEYS) or "")
         source = str(_get_field(item, ("source", "url", "src")) or "")
         image_path = resolve_image_path(crop_dir, labels_path.parent, image_raw)
+        if not allow_training_paths and looks_like_training_path(image_path):
+            raise ValueError(
+                "Refuz un crop din cale de antrenare/dataset: "
+                f"{image_path}. Folosește crop-uri reale separate; dacă știi ce "
+                "faci, adaugă --allow-training-paths."
+            )
         if image_path in seen:
             raise ValueError(
                 f"Crop duplicat în etichete: {image_path} "
@@ -1209,6 +1220,25 @@ def _verify_image(path: Path) -> None:
         raise RuntimeError(f"Fișierul descărcat nu este o imagine validă: {exc}") from exc
 
 
+def _fetch_bytes(
+    url: str,
+    *,
+    timeout: float,
+    session: Any | None = None,
+) -> bytes:
+    """Fetch bytes via stdlib urllib, or a session-like test double."""
+    headers = {"User-Agent": USER_AGENT}
+    if session is not None:
+        response = session.get(url, headers=headers, timeout=timeout)
+        response.raise_for_status()
+        return response.content
+    import urllib.request
+
+    request = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return response.read()
+
+
 def download_normal_crop(
     out_dir: str | Path,
     *,
@@ -1218,27 +1248,19 @@ def download_normal_crop(
     session: Any | None = None,
 ) -> tuple[Path, str]:
     """Descarcă imaginea publică Normal (fără browser) și scrie/actualizează labels.csv."""
-    import requests
-
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    owns_session = session is None
-    http = session or requests.Session()
-    headers = {"User-Agent": USER_AGENT}
-    try:
-        page_response = http.get(page_url, headers=headers, timeout=timeout)
-        page_response.raise_for_status()
-        image_url = urljoin(page_url, extract_normal_crop_url(page_response.text))
-        image_response = http.get(image_url, headers=headers, timeout=timeout)
-        image_response.raise_for_status()
-        if not image_response.content:
-            raise RuntimeError("Răspunsul pentru imagine este gol.")
-        out_path = out_dir / NORMAL_OUTPUT_NAME
-        out_path.write_bytes(image_response.content)
-        _verify_image(out_path)
-    finally:
-        if owns_session and hasattr(http, "close"):
-            http.close()
+    page_bytes = _fetch_bytes(page_url, timeout=timeout, session=session)
+    image_url = urljoin(
+        page_url,
+        extract_normal_crop_url(page_bytes.decode("utf-8", errors="replace")),
+    )
+    image_bytes = _fetch_bytes(image_url, timeout=timeout, session=session)
+    if not image_bytes:
+        raise RuntimeError("Răspunsul pentru imagine este gol.")
+    out_path = out_dir / NORMAL_OUTPUT_NAME
+    out_path.write_bytes(image_bytes)
+    _verify_image(out_path)
 
     append_label_row(
         out_dir / "labels.csv",
@@ -1404,13 +1426,27 @@ def read_checkpoint_provenance(
 
 
 def load_checkpoint_metadata(weights_path: str | Path) -> Any | None:
-    """Încarcă checkpointul doar ca să citim metadata, dacă model_meta lipsește."""
+    """Încarcă checkpointul doar ca să citim metadata, dacă este posibil."""
     try:
         import torch
 
-        return torch.load(Path(weights_path), map_location="cpu")
+        return torch.load(
+            Path(weights_path), map_location="cpu", weights_only=True
+        )
     except Exception:
         return None
+
+
+def resolve_checkpoint_provenance(weights_path: str | Path) -> dict[str, Any]:
+    """Read checkpoint metadata first, then fall back to sibling model_meta.
+
+    The checkpoint is authoritative for `input_size` and `unknown_threshold`;
+    a stale sibling `model_meta.json` must not override it.
+    """
+    checkpoint_meta = load_checkpoint_metadata(weights_path)
+    if checkpoint_meta is not None:
+        return read_checkpoint_provenance(weights_path, checkpoint=checkpoint_meta)
+    return read_checkpoint_provenance(weights_path)
 
 
 def resolve_input_size(
@@ -1636,18 +1672,16 @@ def main(argv: list[str] | None = None) -> int:
         labels_path,
         allow_training_paths=args.allow_training_paths,
     )
-    samples = load_labels(labels_path, crop_dir)
+    samples = load_labels(
+        labels_path,
+        crop_dir,
+        allow_training_paths=args.allow_training_paths,
+    )
     if args.limit and args.limit > 0:
         samples = samples[: args.limit]
 
     weights_path = Path(args.weights)
-    provenance = read_checkpoint_provenance(weights_path)
-    if provenance["checkpoint_unknown_threshold"] is None:
-        checkpoint_meta = load_checkpoint_metadata(weights_path)
-        if checkpoint_meta is not None:
-            provenance = read_checkpoint_provenance(
-                weights_path, checkpoint=checkpoint_meta
-            )
+    provenance = resolve_checkpoint_provenance(weights_path)
     effective_size = resolve_input_size(
         args.size, provenance["checkpoint_input_size"]
     )

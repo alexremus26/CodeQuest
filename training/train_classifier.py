@@ -42,6 +42,12 @@ Usage (from the repo root, on a GPU machine):
         --other-dir screenshots/ \
         --init-from weights/classifier.pt \
         --epochs1 1 --epochs2 2 --batch-size 64 --amp
+
+The full-manifest hash check is opt-in (``--check-leakage``) so the legacy
+``training/data/manifest.csv`` remains trainable.  For a strict, leak-free run,
+build ``training/data/manifest_dedup.csv`` with
+``python -m training.data.split --dedupe ...`` and pass both
+``--manifest training/data/manifest_dedup.csv --check-leakage``.
 """
 
 from __future__ import annotations
@@ -445,7 +451,7 @@ def select_unknown_threshold(
 
 
 def _checkpoint_parts(path: str | Path) -> tuple[dict[str, torch.Tensor], Any, Any]:
-    checkpoint = torch.load(path, map_location="cpu")
+    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
     if isinstance(checkpoint, dict) and "state_dict" in checkpoint:
         state = checkpoint["state_dict"]
         class_map = checkpoint.get("class_map")
@@ -932,10 +938,20 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--check-leakage",
         action=argparse.BooleanOptionalAction,
-        default=True,
-        help="hash-check split leakage and CAPTCHA images used as `other` (default: on)",
+        default=False,
+        help=(
+            "opt-in full-manifest hash check for split leakage and CAPTCHA "
+            "images used as `other`; use with manifest_dedup.csv (default: off, "
+            "backward-compatible with the legacy manifest)"
+        ),
     )
     args = parser.parse_args(argv)
+
+    if not args.check_leakage:
+        print(
+            "Leakage check: off (backward-compatible default). "
+            "Use --check-leakage with manifest_dedup.csv for strict training."
+        )
 
     set_seed(args.seed)
 

@@ -10,8 +10,11 @@ Toate fixturele sunt **TEST ONLY**.
   Normal 2captcha = `classic_character`, Click = `unknown`.
 - `labels_ood.csv` — etichetare **OOD**, n=6: **toate** crop-urile au
   `class_key=unknown` (Normal este OOD conform notei, nu „accepted classic”).
-- `hashes.sha256` — SHA-256 pentru toate imaginile, ca training worker-ul să le
-  poată exclude prin hash. Nu am modificat `training/`.
+- `hashes.sha256` — SHA-256 pentru toate imaginile, pentru verificare manuală și
+  tooling extern. `training/data/other.py` respinge directorul `data/real_eval`
+  și copiile byte-identice când sunt folosite ca `other`; builder-ul de manifest
+  nu citește acest fișier și nu exclude automat fixture-urile din rândurile
+  CAPTCHA. Nu adăuga aceste crop-uri în manifestul de antrenare.
 
 Nu amesteca cele două semantici: `labels.csv` răspunde la „ce tip este?”, iar
 `labels_ood.csv` la „trebuie respins?”.
@@ -60,14 +63,15 @@ Captura Normal 2captcha este mereu `W9H5K`. Este **test-only** și nu trebuie
 copiată niciodată în `dataset/`, în `training/data/manifest.csv` sau într-un run
 de antrenare. Folosește-o doar cu `scripts/eval_classifier_real.py`.
 
-`data/` este în `.gitignore`; pentru versionare folosește `git add -f
-data/real_eval/...`.
+`.gitignore` ignoră conținutul din `data/`, cu excepția `data/real_eval/`, care
+este versionat explicit. Nu este nevoie de `git add -f` pentru aceste
+fixture-uri.
 
 ## Limitări
 
 n=6 OOD și n=2 semantic sunt **smoke**, iar OOD-ul a fost folosit în iterarea
 modelelor; nu este benchmark independent. Widgeturile publice se pot schimba,
-capturile sunt din pagini demo, iar pragurile sunt alese pe calibrare/validare,
-nu pe acest set. Supporturile `other` diferă între v2/v3 (150 synthetic), v4
-(130 real test) și v5 (280 real+synthetic), deci comparațiile trebuie făcute cu
-supportul corect. Nu cita aceste rezultate ca accuracy de producție.
+capturile sunt din pagini demo, iar pragurile sunt alese doar pe split-ul de
+calibrare (validarea este doar pentru early stopping), nu pe acest set.
+Supporturile `other` diferă între v2/v3 (150 synthetic), v4 (130 real test) și
+v5 (280 real+synthetic), deci comparațiile trebuie făcute cu supportul corect. Nu cita aceste rezultate ca accuracy de producție.

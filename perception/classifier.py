@@ -174,8 +174,25 @@ def _unknown_rules_from_metadata(metadata: Any) -> list[tuple[str, Any]]:
     return rules
 
 
+def _threshold_metadata_present(metadata: Any) -> bool:
+    """True dacă metadata declară efectiv un prag de încredere."""
+    for container in _metadata_containers(metadata):
+        for key in UNKNOWN_THRESHOLD_KEYS:
+            if key in container and container[key] is not None:
+                return True
+        threshold_meta = container.get("unknown_threshold_meta")
+        if isinstance(threshold_meta, dict) and threshold_meta.get("threshold") is not None:
+            return True
+    return False
+
+
 def _validate_unknown_rule(metadata: Any, source: str) -> None:
-    """Acceptă doar regula v2; refuză explicit regulile vechi (unknown_v1)."""
+    """Acceptă doar regula v2; refuză regulile vechi și pragurile fără regulă.
+
+    Un prag fără `unknown_rule` este ambiguu (poate fi un checkpoint v1 cu
+    semantică ``P(other) >= prag``), deci nu este interpretat tăcut ca v2.
+    """
+    has_supported_rule = False
     for field, value in _unknown_rules_from_metadata(metadata):
         if value is None:
             continue
@@ -186,6 +203,15 @@ def _validate_unknown_rule(metadata: Any, source: str) -> None:
                 f"{SUPPORTED_UNKNOWN_RULE!r}; regulile vechi de tip "
                 "'unknown_v1' (P(other) >= prag) sunt refuzate."
             )
+        has_supported_rule = True
+
+    if _threshold_metadata_present(metadata) and not has_supported_rule:
+        raise ValueError(
+            f"Metadata din {source} declară un prag de încredere fără "
+            f"`unknown_rule` suportat. Adaugă exact {SUPPORTED_UNKNOWN_RULE!r} "
+            "sau elimină pragul; pragurile fără regulă nu sunt interpretate "
+            "ca v2."
+        )
 
 
 class ResizePad:
@@ -284,7 +310,7 @@ class CaptchaClassifier:
         self.model.eval()
 
     def _load_checkpoint(self) -> Any:
-        return torch.load(self.weights_path, map_location="cpu")
+        return torch.load(self.weights_path, map_location="cpu", weights_only=True)
 
     def _embedded_class_map(self, checkpoint: Any) -> dict[str, int] | None:
         if not isinstance(checkpoint, dict):
@@ -346,6 +372,11 @@ class CaptchaClassifier:
             return None
 
         meta_classes = raw.get("classes")
+        if meta_classes is None and _threshold_metadata_present(raw):
+            raise ValueError(
+                f"{MODEL_META_FILENAME} declară un prag de încredere fără "
+                "lista de clase; refuz metadata fără identitate de model."
+            )
         if meta_classes is not None:
             if not isinstance(meta_classes, (list, tuple)) or [
                 str(name) for name in meta_classes

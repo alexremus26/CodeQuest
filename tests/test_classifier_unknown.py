@@ -240,7 +240,12 @@ def test_constructor_reads_threshold_from_model_meta(tmp_path, monkeypatch):
     checkpoint = {"state_dict": {}}
     _install_fake_model(monkeypatch, checkpoint)
     weights_path, class_map_path = _write_model_files(
-        tmp_path, meta={"unknown_threshold": 0.66, "classes": CLASSES}
+        tmp_path,
+        meta={
+            "unknown_threshold": 0.66,
+            "classes": CLASSES,
+            "unknown_rule": SUPPORTED_UNKNOWN_RULE,
+        },
     )
 
     classifier = CaptchaClassifier(weights_path, class_map_path)
@@ -251,10 +256,19 @@ def test_constructor_reads_threshold_from_model_meta(tmp_path, monkeypatch):
 def test_constructor_reads_threshold_from_checkpoint_and_override_wins(
     tmp_path, monkeypatch
 ):
-    checkpoint = {"state_dict": {}, "unknown_threshold": 0.55}
+    checkpoint = {
+        "state_dict": {},
+        "unknown_threshold": 0.55,
+        "unknown_rule": SUPPORTED_UNKNOWN_RULE,
+    }
     _install_fake_model(monkeypatch, checkpoint)
     weights_path, class_map_path = _write_model_files(
-        tmp_path, meta={"unknown_threshold": 0.11, "classes": CLASSES}
+        tmp_path,
+        meta={
+            "unknown_threshold": 0.11,
+            "classes": CLASSES,
+            "unknown_rule": SUPPORTED_UNKNOWN_RULE,
+        },
     )
 
     from_checkpoint = CaptchaClassifier(weights_path, class_map_path)
@@ -300,6 +314,23 @@ def test_constructor_rejects_invalid_threshold(
         CaptchaClassifier(
             weights_path, class_map_path, unknown_threshold=bad_threshold
         )
+
+
+@pytest.mark.parametrize("location", ["checkpoint", "model_meta"])
+def test_constructor_rejects_threshold_without_rule(
+    tmp_path, monkeypatch, location
+):
+    checkpoint = {"state_dict": {}}
+    meta = {"classes": CLASSES}
+    if location == "checkpoint":
+        checkpoint["unknown_threshold"] = 0.8
+    else:
+        meta["unknown_threshold"] = 0.8
+    _install_fake_model(monkeypatch, checkpoint)
+    weights_path, class_map_path = _write_model_files(tmp_path, meta=meta)
+
+    with pytest.raises(ValueError, match="unknown_rule"):
+        CaptchaClassifier(weights_path, class_map_path)
 
 
 def test_constructor_accepts_supported_unknown_rule(tmp_path, monkeypatch):
@@ -369,6 +400,21 @@ def test_constructor_rejects_unsupported_rule_from_checkpoint(
     weights_path, class_map_path = _write_model_files(tmp_path)
 
     with pytest.raises(ValueError, match="unknown_threshold_meta.rule"):
+        CaptchaClassifier(weights_path, class_map_path)
+
+
+def test_model_meta_threshold_without_classes_raises(tmp_path, monkeypatch):
+    checkpoint = {"state_dict": {}}
+    _install_fake_model(monkeypatch, checkpoint)
+    weights_path, class_map_path = _write_model_files(
+        tmp_path,
+        meta={
+            "unknown_threshold": 0.8,
+            "unknown_rule": SUPPORTED_UNKNOWN_RULE,
+        },
+    )
+
+    with pytest.raises(ValueError, match="fără lista de clase"):
         CaptchaClassifier(weights_path, class_map_path)
 
 

@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import sys
 import time
 from datetime import datetime, timezone
@@ -223,38 +224,78 @@ def _strip_module_prefix(state: dict[str, torch.Tensor]) -> dict[str, torch.Tens
 
 
 def load_checkpoint(path: Path) -> tuple[dict[str, torch.Tensor], dict[str, Any]]:
-    checkpoint = torch.load(path, map_location="cpu")
+    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
     if isinstance(checkpoint, dict) and "state_dict" in checkpoint:
         metadata = {key: value for key, value in checkpoint.items() if key != "state_dict"}
         return _strip_module_prefix(checkpoint["state_dict"]), metadata
     return _strip_module_prefix(checkpoint), {}
 
 
-def _metadata_rules(metadata: Any, source: str) -> list[tuple[str, str]]:
+def _metadata_containers(metadata: Any) -> list[dict[str, Any]]:
     if not isinstance(metadata, dict):
         return []
+    containers: list[dict[str, Any]] = [metadata]
+    nested = metadata.get("model_meta")
+    if isinstance(nested, dict):
+        containers.append(nested)
+    return containers
+
+
+def _metadata_rules(metadata: Any, source: str) -> list[tuple[str, str]]:
     rules: list[tuple[str, str]] = []
-    if metadata.get("unknown_rule") is not None:
-        rules.append((f"{source}.unknown_rule", str(metadata["unknown_rule"])))
-    nested = metadata.get("unknown_threshold_meta")
-    if isinstance(nested, dict) and nested.get("rule") is not None:
-        rules.append((f"{source}.unknown_threshold_meta.rule", str(nested["rule"])))
+    for index, container in enumerate(_metadata_containers(metadata)):
+        prefix = source if index == 0 else f"{source}.model_meta"
+        if container.get("unknown_rule") is not None:
+            rules.append((f"{prefix}.unknown_rule", str(container["unknown_rule"])))
+        nested = container.get("unknown_threshold_meta")
+        if isinstance(nested, dict) and nested.get("rule") is not None:
+            rules.append(
+                (f"{prefix}.unknown_threshold_meta.rule", str(nested["rule"]))
+            )
     return rules
+
+
+def _metadata_has_threshold(metadata: Any) -> bool:
+    for container in _metadata_containers(metadata):
+        for key in ("unknown_threshold", "confidence_threshold", "threshold"):
+            if key in container and container[key] is not None:
+                return True
+        nested = container.get("unknown_threshold_meta")
+        if isinstance(nested, dict) and nested.get("threshold") is not None:
+            return True
+    return False
 
 
 def validate_unknown_rule(
     checkpoint_meta: dict[str, Any], model_meta: dict[str, Any]
 ) -> str:
-    """Refuse legacy v1 semantics and any rule that differs from perception."""
-    rules = _metadata_rules(checkpoint_meta, "checkpoint") + _metadata_rules(
-        model_meta, "model_meta"
-    )
-    if not rules:
+    """Refuse legacy/v1 semantics and thresholds without an exact v2 rule.
+
+    The check is per metadata source: a checkpoint threshold cannot borrow a
+    rule from a sibling model_meta.json, because that would silently reinterpret
+    a v1 checkpoint with v2 semantics.
+    """
+    all_rules: list[tuple[str, str]] = []
+    for source, metadata in (
+        ("checkpoint", checkpoint_meta),
+        ("model_meta", model_meta),
+    ):
+        rules = _metadata_rules(metadata, source)
+        if _metadata_has_threshold(metadata) and not any(
+            value == RULE for _, value in rules
+        ):
+            raise ValueError(
+                f"{source} declares an unknown threshold without the exact "
+                f"supported unknown_rule. Expected exactly: {RULE!r}"
+            )
+        all_rules.extend(rules)
+
+    if not all_rules:
         raise ValueError(
             "unknown_rule is missing; legacy/v1 checkpoints are not supported. "
             f"Expected exactly: {RULE!r}"
         )
-    mismatches = [(source, value) for source, value in rules if value != RULE]
+    mismatches = [(source, value) for source, value in all_rules if value != RULE]
     if mismatches:
         detail = ", ".join(f"{source}={value!r}" for source, value in mismatches)
         raise ValueError(
@@ -318,6 +359,31 @@ def resolve_class_map(
     return class_map
 
 
+def validate_model_meta_classes(
+    model_meta: Any, class_map: dict[str, int]
+) -> None:
+    """Refuse a sibling model_meta.json that belongs to a different model."""
+    if not isinstance(model_meta, dict):
+        raise ValueError("model_meta must be a JSON object")
+    classes = model_meta.get("classes")
+    if classes is None:
+        if _metadata_has_threshold(model_meta):
+            raise ValueError(
+                "model_meta declares an unknown threshold but no classes"
+            )
+        return
+    expected = [
+        name for name, _ in sorted(class_map.items(), key=lambda item: item[1])
+    ]
+    if not isinstance(classes, (list, tuple)) or [
+        str(name) for name in classes
+    ] != expected:
+        raise ValueError(
+            "model_meta classes do not match the checkpoint class map: "
+            f"{classes!r} vs {expected!r}"
+        )
+
+
 def resolve_input_size(
     explicit: int | None, checkpoint_meta: dict[str, Any]
 ) -> int:
@@ -335,20 +401,39 @@ def resolve_input_size(
     return int(embedded)
 
 
+def _coerce_threshold(value: Any, source: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"threshold from {source} must not be bool: {value!r}")
+    try:
+        threshold = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"threshold from {source} is not numeric: {value!r}"
+        ) from exc
+    if not math.isfinite(threshold) or not 0.0 <= threshold <= 1.0:
+        raise ValueError(
+            f"threshold from {source} must be finite and in [0, 1], got {value!r}"
+        )
+    return threshold
+
+
 def resolve_threshold(
     explicit: float | None,
     checkpoint_meta: dict[str, Any],
     model_meta: dict[str, Any],
 ) -> tuple[float, str]:
     if explicit is not None:
-        return float(explicit), "cli"
+        return _coerce_threshold(explicit, "cli"), "cli"
     for metadata, source in ((checkpoint_meta, "checkpoint"), (model_meta, "model_meta")):
         value = metadata.get("unknown_threshold")
         if value is not None:
-            return float(value), source
+            return _coerce_threshold(value, f"{source}.unknown_threshold"), source
         threshold_meta = metadata.get("unknown_threshold_meta")
         if isinstance(threshold_meta, dict) and threshold_meta.get("threshold") is not None:
-            return float(threshold_meta["threshold"]), f"{source}.unknown_threshold_meta"
+            return _coerce_threshold(
+                threshold_meta["threshold"],
+                f"{source}.unknown_threshold_meta.threshold",
+            ), f"{source}.unknown_threshold_meta"
     raise SystemExit(
         "No unknown_threshold in checkpoint/model_meta; pass --threshold explicitly."
     )
@@ -494,11 +579,17 @@ def main(argv: list[str] | None = None) -> int:
 
     state_dict, checkpoint_meta = load_checkpoint(weights_path)
     model_meta = _read_json(model_meta_path) if model_meta_path.exists() else {}
+    if not isinstance(model_meta, dict):
+        raise SystemExit(f"{model_meta_path} must contain a JSON object")
 
     try:
         validate_unknown_rule(checkpoint_meta, model_meta)
         class_to_idx = resolve_class_map(class_map_path, checkpoint_meta)
+        validate_model_meta_classes(model_meta, class_to_idx)
         input_size = resolve_input_size(args.size, checkpoint_meta)
+        threshold, threshold_source = resolve_threshold(
+            args.threshold, checkpoint_meta, model_meta
+        )
     except (ValueError, FileNotFoundError) as exc:
         raise SystemExit(f"Checkpoint validation failed: {exc}") from exc
 
@@ -507,10 +598,6 @@ def main(argv: list[str] | None = None) -> int:
     ]
     if OTHER_CLASS not in class_to_idx:
         raise SystemExit(f"Model class map has no {OTHER_CLASS!r}: {class_map_path}")
-
-    threshold, threshold_source = resolve_threshold(
-        args.threshold, checkpoint_meta, model_meta
-    )
 
     manifest_path = _resolve(args.manifest)
     manifest_rows = _manifest_rows(manifest_path, args.split)

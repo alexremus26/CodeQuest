@@ -14,6 +14,8 @@ from scripts.eval_classifier_holdout import (
     expected_decision,
     resolve_class_map,
     resolve_input_size,
+    resolve_threshold,
+    validate_model_meta_classes,
     validate_unknown_rule,
 )
 
@@ -86,6 +88,45 @@ def test_validate_unknown_rule_rejects_checkpoint_model_meta_mismatch():
             {"unknown_rule": RULE},
             {"unknown_rule": "some other rule"},
         )
+
+
+def test_validate_unknown_rule_rejects_threshold_without_rule():
+    with pytest.raises(ValueError, match="unknown_rule"):
+        validate_unknown_rule({"unknown_threshold": 0.5}, {})
+
+
+def test_validate_unknown_rule_rejects_cross_source_threshold_without_rule():
+    checkpoint = {"unknown_threshold": 0.5}
+    model_meta = {"unknown_rule": RULE}
+    with pytest.raises(ValueError, match="checkpoint.*unknown_rule|unknown_rule"):
+        validate_unknown_rule(checkpoint, model_meta)
+
+
+def test_validate_unknown_rule_accepts_threshold_with_rule():
+    checkpoint = {
+        "unknown_threshold": 0.5,
+        "unknown_threshold_meta": {"rule": RULE},
+    }
+    assert validate_unknown_rule(checkpoint, {}) == RULE
+
+
+def test_validate_model_meta_classes_matches_class_map():
+    class_map = {"a": 0, "other": 1}
+    validate_model_meta_classes({"classes": ["a", "other"]}, class_map)
+    with pytest.raises(ValueError, match="classes do not match"):
+        validate_model_meta_classes({"classes": ["x", "other"]}, class_map)
+    with pytest.raises(ValueError, match="no classes"):
+        validate_model_meta_classes({"unknown_threshold": 0.5}, class_map)
+
+
+def test_resolve_threshold_validates_bool_finite_and_range():
+    checkpoint = {"unknown_threshold": 0.5, "unknown_threshold_meta": {"rule": RULE}}
+    assert resolve_threshold(None, checkpoint, {}) == (0.5, "checkpoint")
+    for bad in (True, float("nan"), float("inf"), -0.1, 1.1):
+        with pytest.raises(ValueError):
+            resolve_threshold(None, {"unknown_threshold": bad}, {})
+    with pytest.raises(ValueError):
+        resolve_threshold(1.1, checkpoint, {})
 
 
 def test_resolve_class_map_validates_embedded_and_file(tmp_path):
