@@ -1,5 +1,5 @@
 """Verifică dacă CAPTCHA-ul a trecut, după mesajul afișat de pagină."""
-SUCCESS = ("passed successfully", "captcha is passed", "success")
+SUCCESS = ("captcha is passed successfully",)  # mesaj confirmat pe 2captcha demo
 FAILURE = ("incorrect", "try again", "failed", "error")
 
 
