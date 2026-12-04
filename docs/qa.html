@@ -1,0 +1,279 @@
+<title>CAPTCHA Agent — Întrebări și răspunsuri</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Același sistem ca toolkit.html. Ghid de studiu: secțiuni scurte, răspunsuri pliabile, căutare. */
+:root{
+  --paper:#F1F4F0;--sheet:#fff;--ink:#1A2420;--soft:#5E6B64;--rule:#D3DBD5;
+  --tick:#2E7D4F;--tick-wash:#E1F0E6;--select:#2C5BD6;--select-wash:#E3EAFB;--noise:#B4432C;--noise-wash:#F8E6E1;
+  --head:"Bricolage Grotesque","Avenir Next",sans-serif;--text:"Atkinson Hyperlegible","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --paper:#121815;--sheet:#1A221E;--ink:#E6ECE8;--soft:#98A69E;--rule:#2F3A34;
+  --tick:#5CC08A;--tick-wash:#183326;--select:#7D9CF0;--select-wash:#1C2645;--noise:#E3755F;--noise-wash:#3A1F18;color-scheme:dark}}
+:root[data-theme=dark]{
+  --paper:#121815;--sheet:#1A221E;--ink:#E6ECE8;--soft:#98A69E;--rule:#2F3A34;
+  --tick:#5CC08A;--tick-wash:#183326;--select:#7D9CF0;--select-wash:#1C2645;--noise:#E3755F;--noise-wash:#3A1F18;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:400 1.03rem/1.6 var(--text);
+  padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+main{max-width:920px;margin:0 auto;padding-block:44px 80px;display:grid;gap:52px}
+h1,h2,h3{font-family:var(--head);margin:0;text-wrap:balance}
+h1{font-size:clamp(2rem,5vw,3.1rem);font-weight:800;line-height:1.04;letter-spacing:-.02em}
+h2{font-size:clamp(1.4rem,2.6vw,1.8rem);font-weight:700;letter-spacing:-.01em}
+h3{font-size:1.12rem;font-weight:700}
+p{margin:0;max-width:68ch}
+.soft{color:var(--soft)}
+section{display:grid;gap:16px}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav a{color:var(--ink);text-decoration:none;border:1px solid var(--rule);background:var(--sheet);border-radius:999px;padding:5px 12px;font-size:.92rem}
+nav a:hover,nav a:focus-visible{border-color:var(--select);outline:none}
+.pitch{background:var(--ink);color:var(--paper);border-radius:8px;padding:24px 26px;display:grid;gap:12px}
+.pitch p{max-width:70ch;font-size:1.08rem}
+.pitch b{color:#fff}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.num{background:var(--sheet);border:1px solid var(--rule);border-radius:6px;padding:12px 14px}
+.num b{display:block;font-family:var(--head);font-size:1.6rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.num span{color:var(--soft);font-size:.9rem}
+table{width:100%;border-collapse:collapse;background:var(--sheet);font-size:.94rem}
+.tw{overflow-x:auto;border:1px solid var(--rule);border-radius:6px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-family:var(--head);font-weight:700;background:var(--paper)}
+tr:last-child td{border-bottom:0}
+.ok{color:var(--tick);font-weight:700}.mid{color:var(--select);font-weight:700}.bad{color:var(--noise);font-weight:700}
+.comp{background:var(--sheet);border:1px solid var(--rule);border-radius:6px;padding:16px 18px;display:grid;gap:8px}
+.comp .tag{font-size:.82rem;font-weight:700;padding:2px 8px;border-radius:999px;justify-self:start}
+.tag.used{background:var(--tick-wash);color:var(--tick)} .tag.part{background:var(--select-wash);color:var(--select)} .tag.no{background:var(--noise-wash);color:var(--noise)}
+.comp dl{margin:0;display:grid;grid-template-columns:110px 1fr;gap:4px 14px}
+@media (max-width:560px){.comp dl{grid-template-columns:1fr}}
+.comp dt{color:var(--soft);font-size:.9rem}.comp dd{margin:0}
+.search{width:100%;font:inherit;padding:11px 14px;border:1px solid var(--rule);border-radius:6px;background:var(--sheet);color:var(--ink)}
+.search:focus-visible{outline:2px solid var(--select);outline-offset:1px}
+.group{display:grid;gap:8px}
+.group h3{margin-top:10px}
+details{background:var(--sheet);border:1px solid var(--rule);border-radius:6px}
+summary{cursor:pointer;padding:12px 16px;font-weight:700;list-style:none;display:flex;gap:10px;align-items:baseline}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";font-family:var(--head);color:var(--select);font-weight:800;width:12px;flex:none}
+details[open] summary::before{content:"−"}
+summary:focus-visible{outline:2px solid var(--select);outline-offset:-2px;border-radius:6px}
+details .a{padding:0 16px 14px 38px;display:grid;gap:8px}
+.weak{border-left:4px solid var(--noise)}
+.gloss{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.gloss div{background:var(--sheet);border:1px solid var(--rule);border-radius:6px;padding:12px 14px}
+.gloss b{font-family:var(--head)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.88em;background:var(--paper);padding:1px 5px;border-radius:4px}
+.hidden{display:none}
+</style>
+
+<main>
+  <header style="display:grid;gap:14px">
+    <h1>Cum răspunzi la orice întrebare despre agent</h1>
+    <p class="soft">Ghid de pregătire pentru prezentare și întrebările juriului. Toate cifrele sunt măsurate de noi; unde ceva nu merge sau nu e folosit, scrie direct asta. Mai bine spui tu o limită decât să o descopere juriul.</p>
+    <nav aria-label="Secțiuni">
+      <a href="#pitch">Pitch</a><a href="#cifre">Cifre</a><a href="#arhitectura">Arhitectură</a>
+      <a href="#componente">Componente</a><a href="#tipuri">Cele 8 tipuri</a><a href="#intrebari">Întrebări</a>
+      <a href="#slab">Puncte slabe</a><a href="#glosar">Glosar</a>
+    </nav>
+  </header>
+
+  <section id="pitch" aria-labelledby="h-pitch">
+    <h2 id="h-pitch">Pitch-ul de 60 de secunde</h2>
+    <div class="pitch">
+      <p>Am construit un <b>agent care rezolvă CAPTCHA-uri doar uitându-se la ecran</b>, ca un om. Face screenshot, <b>recunoaște ce fel de provocare e</b>, o rezolvă cu modelul potrivit și <b>verifică pe pagină dacă a trecut</b>.</p>
+      <p>Totul rulează <b>local, cu modele open-weights</b>: Qwen2.5-VL pentru a vedea unde e fiecare element, plus <b>trei modele antrenate de noi</b> (un detector YOLO, un clasificator EfficientNet și un OCR CRNN).</p>
+      <p>Pe 2captcha rezolvăm <b>toate cele 8 tipuri</b>, șase dintre ele 5 din 5. Și nu am scris un solver pe site, ci <b>unul pe fiecare fel de provocare</b>, ca să meargă și pe site-uri noi.</p>
+    </div>
+  </section>
+
+  <section id="cifre" aria-labelledby="h-cifre">
+    <h2 id="h-cifre">Cifrele de ținut minte</h2>
+    <div class="nums">
+      <div class="num"><b>8 / 8</b><span>tipuri 2captcha cu solver funcțional</span></div>
+      <div class="num"><b>7 / 7</b><span>tipuri la rând într-o rulare cu agentul LLM, ~7 min</span></div>
+      <div class="num"><b>8 / 8</b><span>link-uri găsite prin visual grounding (doi pași)</span></div>
+      <div class="num"><b>0,96–0,98</b><span>încrederea YOLO live, pe toate tipurile</span></div>
+      <div class="num"><b>97,2%</b><span>OCR CRNN, potrivire exactă pe test</span></div>
+      <div class="num"><b>1,0</b><span>acuratețe clasificator pe testul din dataset</span></div>
+      <div class="num"><b>~7 s</b><span>un apel Qwen-VL; LLM-ul decide în 0,8 s</span></div>
+      <div class="num"><b>5 / 7</b><span>agentul universal, fără logică de site, dintr-o încercare</span></div>
+    </div>
+  </section>
+
+  <section id="arhitectura" aria-labelledby="h-arh">
+    <h2 id="h-arh">Arhitectura, în cuvintele tale</h2>
+    <p>Un singur ciclu, repetat cât timp mai e o provocare:</p>
+    <div class="tw"><table>
+      <thead><tr><th>Pas</th><th>Ce se întâmplă</th><th>Cine face</th></tr></thead>
+      <tbody>
+        <tr><td>1. Vede</td><td>screenshot 1280×900; un pixel din imagine = o coordonată de click</td><td>Playwright</td></tr>
+        <tr><td>2. Recunoaște</td><td>citește instrucțiunea, apoi decide familia provocării</td><td>Qwen2.5-VL, YOLO11n, EfficientNet</td></tr>
+        <tr><td>3. Rezolvă</td><td>solverul familiei, cu modelul lui</td><td>CRNN/Qwen, YOLO-seg/CLIP, CLIP, OpenCV, qwen3</td></tr>
+        <tr><td>4. Acționează</td><td>click, scris, tras, doar pe coordonate</td><td>Playwright</td></tr>
+        <tr><td>5. Verifică</td><td>pagina afișează succes sau s-a schimbat</td><td>logică, fără model</td></tr>
+      </tbody>
+    </table></div>
+    <p class="soft">Formula: <b>creierul decide, modelele văd, Playwright execută.</b> Diagrama completă e în <code>docs/toolkit.html</code>.</p>
+  </section>
+
+  <section id="componente" aria-labelledby="h-comp">
+    <h2 id="h-comp">Fiecare componentă, cu adevărul despre ea</h2>
+
+    <div class="comp"><h3>Qwen2.5-VL-3B — visual grounding</h3><span class="tag used">Folosit peste tot</span>
+      <dl>
+        <dt>Ce face</dt><dd>Primește screenshot + o frază („unde e butonul Check?”) și întoarce un dreptunghi pe imagine. Citește și text: instrucțiuni, CAPTCHA-uri cu text.</dd>
+        <dt>Cum rulează</dt><dd>Local, pe 4 biți, prin MLX pe Mac M4. ~3 GB, ~7 s pe apel.</dd>
+        <dt>Ce am reglat</dt><dd>Rezoluția 1176×840 (multiplu de 28, cât folosește modelul intern): 9/9 corect, față de 6/9 la 896×644. Pe tot ecranul încurca „reCAPTCHA v3” cu „v3 Enterprise”, așa că facem grounding în doi pași (găsește meniul → zoom → caută link-ul): 8/8.</dd>
+        <dt>Limită</dt><dd>Nu vede iconițe de ~15 px; fonturile foarte deformate îl încurcă.</dd>
+      </dl></div>
+
+    <div class="comp"><h3>YOLO11n — detectorul de widget (antrenat de noi)</h3><span class="tag used">Folosit pe drumul principal</span>
+      <dl>
+        <dt>Ce face</dt><dd>Pe screenshot, găsește widget-ul CAPTCHA și spune ce tip e, din 8.</dd>
+        <dt>Date</dt><dd>360 de screenshot-uri de pe 2captcha: 8 tipuri × 40, plus 40 de pagini fără CAPTCHA, cu dimensiuni de fereastră, scroll și CAPTCHA-uri diferite. Etichetele au venit automat din DOM, <b>doar la colectare</b>; la rulare vede doar pixeli.</dd>
+        <dt>Antrenare</dt><dd>Fine-tuning din YOLO11n pre-antrenat pe COCO, 52 de epoci (oprire automată), fără oglindire (textul n-are voie să apară oglindit).</dd>
+        <dt>Rezultat</dt><dd>mAP@50 1,0; precision 0,99; recall 1,0 pe validare. Live: 0,96–0,98 pe toate tipurile.</dd>
+        <dt>Adevărul</dt><dd>Validarea vine din aceleași pagini, deci 1,0 e optimist. Pe paginile fără CAPTCHA a avut alarme false („text”). E specializat pe layout-ul 2captcha.</dd>
+      </dl></div>
+
+    <div class="comp"><h3>EfficientNet-B0 — clasificatorul de puzzle (antrenat de colegi)</h3><span class="tag part">Integrat, nu decide pe 2captcha</span>
+      <dl>
+        <dt>Ce face</dt><dd>Primește crop-ul provocării și spune ce fel de puzzle e: 18 clase din dataset + „other”.</dd>
+        <dt>Antrenare</dt><dd>Două faze: 3 epoci doar stratul final, apoi 8 epoci tot modelul. Clasa „other” e sintetică, ca să poată spune „nu recunosc”.</dd>
+        <dt>Rezultat</dt><dd>Test accuracy 1,0, macro-F1 1,0; verificarea noastră: 72/72.</dd>
+        <dt>Detaliu bun de zis</dt><dd>Preprocesarea contează: imaginea se completează cu margini până devine pătrat, nu se întinde. Cu întindere ieșea 83/90, cu completare 90/90.</dd>
+        <dt>Adevărul</dt><dd>Pe 2captcha nu influențează nicio decizie: widget-urile de acolo nu seamănă cu dataset-ul, iar pe crop-uri reale greșește cu încredere mare (Turnstile → „distorted_word”, 0,998). Valoarea lui e pe puzzle-urile în stil dataset.</dd>
+      </dl></div>
+
+    <div class="comp"><h3>CRNN + CTC — OCR-ul (antrenat de colegi)</h3><span class="tag part">Integrat, aproape nefolosit pe 2captcha</span>
+      <dl>
+        <dt>Ce face</dt><dd>Citește text deformat dintr-o imagine.</dd>
+        <dt>Antrenare</dt><dd>~107.000 de imagini: dataset + imagini sintetice în stilul real (litere conturate, lungimi diferite). Fără lungime fixă.</dd>
+        <dt>Rezultat</dt><dd>97,2% potrivire exactă, CER 0,005 pe test; 47/50 pe exemplele colegilor.</dd>
+        <dt>Povestea</dt><dd>Prima versiune: 0/5 pe 2captcha (scria mereu 6 caractere, iar stilul era altul). A doua citește corect imaginea originală („W9H5K”), dar pe crop-ul din screenshot greșește („WI5K”).</dd>
+        <dt>Adevărul</dt><dd>Pe 2captcha munca o face Qwen-VL, iar CRNN e rezerva. Valoarea lui: viteză (~10 ms față de ~7 s) și stilul dataset.</dd>
+      </dl></div>
+
+    <div class="comp"><h3>CLIP ViT-L/14</h3><span class="tag used">Folosit</span>
+      <dl><dt>Ce face</dt><dd>Compară o imagine cu texte („o legumă”, „o poză dreaptă”) fără antrenare (zero-shot). Îl folosim la Rotate (alege unghiul drept) și la grilele cu obiecte care nu sunt în COCO.</dd>
+      <dt>Cifre</dt><dd>Legumele de pe neal: 8/9 pătrate corecte. Rotate pe 2captcha: 5/5.</dd></dl></div>
+
+    <div class="comp"><h3>YOLO11x-seg</h3><span class="tag used">Folosit la grile</span>
+      <dl><dt>Ce face</dt><dd>Decupează obiecte COCO (mașini, biciclete, autobuze, stop sign) în grilele reCAPTCHA v2. La grila 4×4, un pătrat e selectat dacă obiectul acoperă cel puțin 2% din el.</dd>
+      <dt>Cifre</dt><dd>Pe grile etichetate: precision 0,87, recall 0,89. Stop sign pe neal: 0,97.</dd></dl></div>
+
+    <div class="comp"><h3>qwen3-4b-instruct — LLM-ul local</h3><span class="tag used">Folosit</span>
+      <dl><dt>Ce face</dt><dd>Răspunde la Text Captcha (cu exemple din CSV-urile dataset-ului) și, în <code>run_2captcha</code> cu <code>ORCH=llm</code>, alege uneltele.</dd>
+      <dt>Lecție</dt><dd>Varianta „qwen3:4b” se gândea peste 1.500 de tokeni la fiecare decizie (>100 s). Am trecut pe varianta „instruct”: 0,8 s pe decizie.</dd></dl></div>
+
+    <div class="comp"><h3>OpenCV</h3><span class="tag used">Folosit</span>
+      <dl><dt>Ce e</dt><dd>Bibliotecă clasică de procesare de imagini, open-source, locală. <b>Nu e API în cloud și nici model AI.</b></dd>
+      <dt>Unde</dt><dd>Click captcha (caută iconițele la mai multe scări și rotații), detecția discului la Rotate, curățarea zgomotului.</dd></dl></div>
+  </section>
+
+  <section id="tipuri" aria-labelledby="h-tip">
+    <h2 id="h-tip">Cele 8 tipuri: cum le rezolvăm</h2>
+    <div class="tw"><table>
+      <thead><tr><th>Tip</th><th>Cum</th><th>Rezultat</th><th>Ce să știi</th></tr></thead>
+      <tbody>
+        <tr><td>reCAPTCHA v3</td><td>nu are provocare: găsește „Check” și dă click</td><td class="ok">5/5</td><td>Google dă un scor (0,9); nu e nimic de „rezolvat”</td></tr>
+        <tr><td>Normal</td><td>Qwen citește textul cu margine albă de 40 px → scrie → Check</td><td class="ok">5/5</td><td>imaginea e mereu aceeași („W9H5K”); n-am antrenat pe ea, ar fi hardcodare</td></tr>
+        <tr><td>Text</td><td>Qwen citește întrebarea → LLM-ul răspunde → scrie</td><td class="ok">5/5</td><td>întrebarea de pe 2captcha nu se schimbă; a răspuns corect și la 6 întrebări noi</td></tr>
+        <tr><td>Rotate</td><td>OpenCV găsește discul; un click de test măsoară pasul (15°); CLIP alege unghiul</td><td class="ok">5/5</td><td>pasul și direcția sunt măsurate, nu scrise în cod; pe poze noi unghiul exact iese în 45–60% din cazuri</td></tr>
+        <tr><td>Click</td><td>OpenCV decupează iconițele din instrucțiune și le caută în poză → click în ordine</td><td class="ok">5/5</td><td>imaginea e statică; potrivirea durează 0,3 s</td></tr>
+        <tr><td>Turnstile</td><td>Qwen găsește „Verify you are human” → click pe căsuță → detectează bifa verde</td><td class="ok">5/5</td><td>pagina folosește cheia de test Cloudflare, care trece mereu după click</td></tr>
+        <tr><td>MTCaptcha</td><td>Qwen citește → scrie → widget-ul validează singur → imagine nouă dacă e greșit</td><td class="mid">4/5</td><td>Qwen citește din prima ~30%; reîncercările ridică rata</td></tr>
+        <tr><td>reCAPTCHA v2</td><td>căsuță → grilă: YOLO-seg sau CLIP pe fiecare pătrat → Verify/Skip</td><td class="mid">~3/5</td><td>Google cere 5–9 grile la rând, 3–4,5 min; pus ultimul ca să nu blocheze restul</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="intrebari" aria-labelledby="h-q">
+    <h2 id="h-q">Întrebările probabile ale juriului</h2>
+    <input class="search" id="q" type="search" placeholder="Caută o întrebare (ex. hardcodare, YOLO, Cloudflare)" aria-label="Caută în întrebări">
+
+    <div class="group" data-g>
+      <h3>Despre reguli</h3>
+      <details><summary>Folosiți vreun API în cloud?</summary><div class="a"><p>Nu. Toate modelele rulează pe laptop: Qwen-VL prin MLX, qwen3 prin Ollama, CLIP, YOLO și OCR-ul prin PyTorch. OpenCV e o bibliotecă locală. Singurul trafic de rețea e spre site-ul cu CAPTCHA.</p></div></details>
+      <details><summary>Aveți ceva hardcodat?</summary><div class="a"><p>Niciun răspuns. Textul îl citește OCR-ul, unghiul îl alege CLIP, iconițele le găsește OpenCV, răspunsul la întrebare îl dă LLM-ul.</p><p>Singura configurație specifică 2captcha sunt numele celor 8 link-uri de deschis. Asta e navigare, nu soluție, și regulamentul o cere explicit. Pe imaginile statice (Normal, Click) am refuzat să antrenăm pe ele tocmai ca să nu „memorăm” răspunsul.</p></div></details>
+      <details><summary>Folosiți DOM-ul paginii?</summary><div class="a"><p>Pentru a acționa, nu: toate click-urile și tot ce scriem merg pe coordonate din pixeli.</p><p>DOM-ul l-am folosit doar la colectarea datelor pentru YOLO (eticheta corectă e poziția widget-ului) și, pe 2captcha, la verificarea finală (citim mesajul „Captcha is passed successfully”). Agentul universal are și o verificare fără mesaj: dacă pagina s-a schimbat.</p></div></details>
+      <details><summary>Cât a scris AI-ul?</summary><div class="a"><p>Am folosit AI ca asistent, cum permite regulamentul, dar arhitectura, alegerile de modele, antrenarea și depanarea le-am condus noi, și le putem explica pas cu pas. Fiți sinceri și arătați că înțelegeți fiecare bucată.</p></div></details>
+    </div>
+
+    <div class="group" data-g>
+      <h3>Despre modele</h3>
+      <details><summary>De ce Qwen și YOLO, nu doar unul?</summary><div class="a"><p>Răspund la întrebări diferite. YOLO e foarte rapid (~50 ms), dar știe doar cele 8 clase pe care le-a învățat. Qwen găsește orice element descris în cuvinte (un buton, un câmp, un link), dar durează ~7 s. YOLO spune <b>ce</b> CAPTCHA e; Qwen spune <b>unde</b> dai click.</p></div></details>
+      <details><summary>De ce două clasificatoare (YOLO și EfficientNet)?</summary><div class="a"><p>Văd imagini diferite. YOLO vede pagina întreagă și răspunde „ce widget e și unde”. EfficientNet vede doar crop-ul provocării și răspunde „ce fel de puzzle e înăuntru”. Primul ajută pe 2captcha, al doilea pe puzzle-uri în stil dataset.</p></div></details>
+      <details><summary>Dacă OCR-ul vostru nu merge pe 2captcha, de ce nu folosiți doar Qwen?</summary><div class="a"><p>Pe 2captcha chiar asta facem: Qwen e prima alegere, CRNN rezerva. Îl păstrăm pentru că e de ~700 de ori mai rapid și e mai bun pe stilul dataset-ului (97%). Și e modelul nostru antrenat, cu curbe de învățare.</p></div></details>
+      <details><summary>De ce fine-tuning și nu antrenare de la zero?</summary><div class="a"><p>Cu puține date și 12 ore, pornim de la modele care știu deja să vadă: YOLO pre-antrenat pe COCO, EfficientNet pe ImageNet. Le învățăm doar diferența. Converg în câteva epoci, cum se vede în curbe.</p></div></details>
+      <details><summary>Cum citiți curbele de învățare?</summary><div class="a"><p><b>YOLO:</b> loss-ul de antrenare și cel de validare scad împreună (fără overfitting), iar mAP ajunge la 1,0 după ~10 epoci. Vârful de la început e normal: stratul de clasificare pornește de la cele 80 de clase COCO și învață 8 noi.</p><p><b>Clasificator:</b> salt mare la trecerea de la faza 1 (doar stratul final) la faza 2 (tot modelul).</p><p><b>OCR:</b> acuratețea crește și eroarea pe caracter scade la 0,5%.</p><p>Spuneți și limita: validarea vine din aceeași distribuție ca antrenarea.</p></div></details>
+      <details><summary>De ce Qwen2.5-VL de 3B și nu unul mai mare?</summary><div class="a"><p>Trebuie să încapă local, pe 16 GB, alături de CLIP, YOLO și LLM. Un 7B ar citi mai bine textul deformat, dar ar fi de ~2 ori mai lent și ar umple memoria.</p></div></details>
+      <details><summary>Ce e un LLM „text-only” și cum decide fără să vadă pagina?</summary><div class="a"><p>qwen3 nu vede imagini. Uneltele lui fac screenshot și îi întorc text („e un CAPTCHA de tip rotate, încredere 0,98”), iar el alege unealta următoare. Succesul nu-l decide el, ci pagina, ca să nu „creadă” că a reușit.</p></div></details>
+    </div>
+
+    <div class="group" data-g>
+      <h3>Despre agent și orchestrare</h3>
+      <details><summary>Ce face orchestratorul?</summary><div class="a"><p>Ia output-ul detecției și alege solverul. Are două variante: un LLM local care alege uneltele (LangChain tool calling, buclă ReAct scrisă de noi) și un orchestrator fix în cod, ca plasă de siguranță. Limite: maximum 12 pași și 45 s pe decizie.</p></div></details>
+      <details><summary>De ce ați scris bucla agentului singuri și nu ați folosit LangGraph direct?</summary><div class="a"><p>LangGraph rula uneltele pe alt thread, iar Playwright în modul sincron acceptă comenzi doar din thread-ul în care a pornit. Agentul crăpa imediat și browserul rămânea alb. O buclă proprie de ~15 linii a rezolvat problema.</p></div></details>
+      <details><summary>Cum funcționează pe un site nou?</summary><div class="a"><p>Agentul universal nu are logică pe site, ci pe <b>familie</b> de provocare (text, grilă, căsuță, rotire, click în ordine, întrebare, fără provocare). Detectează familia din pixeli și instrucțiune, apoi cheamă solverul familiei. Pe o pagină cu mai multe link-uri le deschide pe rând. Pe 2captcha a trecut 5/7 fără nicio logică specifică.</p></div></details>
+      <details><summary>Cum știți că a trecut?</summary><div class="a"><p>Mesajul de succes de pe pagină sau, pe site-uri fără mesaj, faptul că pagina s-a schimbat (de exemplu, a apărut nivelul următor). Am avut și un bug: pe Turnstile răspunsul de succes conținea cuvântul „error” (<code>"error-codes": []</code>) și apărea ca eșec. Acum verificăm întâi succesul.</p></div></details>
+    </div>
+
+    <div class="group" data-g>
+      <h3>Despre robustețe și site-ul organizatorilor</h3>
+      <details><summary>De ce nu trece agentul singur de Cloudflare pe neal.fun?</summary><div class="a"><p>Poarta de la intrare e protecția reală a site-ului, care oprește browserele automatizate. Ca s-o trecem ar trebui să falsificăm amprenta browserului, adică să ocolim o protecție pusă intenționat. N-am făcut asta.</p><p>Poarta o trece omul (<code>--gate</code>), apoi agentul rezolvă provocările jocului. Turnstile de pe 2captcha, care e un widget de rezolvat, trece 5/5.</p></div></details>
+      <details><summary>Ce niveluri de pe neal.fun puteți rezolva?</summary><div class="a"><p>Checkbox (căsuță), Stop Signs (grilă, YOLO 0,97), Vegetables (grilă, CLIP 8/9). Wiggles (text cu linii roșii) e greu: îl curățăm pe culoare, dar fontul e foarte deformat. Rotation (puzzle cu piese rotite) nu e implementat.</p></div></details>
+      <details><summary>De ce 5/5 la Normal dacă imaginea e mereu aceeași?</summary><div class="a"><p>Corect: e aceeași imagine de 5 ori, deci testează fluxul, nu generalizarea. De asta MTCaptcha, unde imaginile chiar variază (4/5), e cifra mai reprezentativă pentru OCR.</p></div></details>
+      <details><summary>Ce se întâmplă dacă se schimbă layout-ul?</summary><div class="a"><p>Grounding-ul (Qwen) găsește elementele după text, deci rezistă la mutări. YOLO e antrenat pe layout-ul 2captcha și ar trebui reantrenat, dar scriptul de colectare generează date noi automat. Familiile și verificarea universală nu depind de layout.</p></div></details>
+    </div>
+
+    <div class="group" data-g>
+      <h3>Despre performanță</h3>
+      <details><summary>Cât durează un CAPTCHA?</summary><div class="a"><p>Între 15 și 90 de secunde; reCAPTCHA v2 3–4,5 minute. Cel mai mult cântăresc apelurile Qwen (~7 s fiecare). Toate 7 tipurile rapide, într-o rulare: ~7 minute.</p></div></details>
+      <details><summary>Ce hardware vă trebuie?</summary><div class="a"><p>Un Mac Apple Silicon cu 16 GB. Doar Qwen-VL prin MLX e legat de macOS; restul stack-ului merge și pe Windows/Linux. Modelele proprii le-am antrenat pe M4 și pe un GPU închiriat (RunPod).</p></div></details>
+    </div>
+  </section>
+
+  <section id="slab" aria-labelledby="h-slab">
+    <h2 id="h-slab">Punctele slabe, spuse de tine primul</h2>
+    <details class="weak" open><summary>Clasificatorul și OCR-ul nu decid nimic pe 2captcha</summary><div class="a"><p>„Le-am integrat și au rezultate foarte bune pe dataset, dar imaginile 2captcha au alt stil, așa că acolo lucrează Qwen zero-shot. Valoarea lor e pe puzzle-uri în stil dataset.”</p></div></details>
+    <details class="weak"><summary>Unele imagini 2captcha sunt statice</summary><div class="a"><p>„Normal, Click și Rotate folosesc aceeași imagine la fiecare încărcare, deci 5/5 testează fluxul. MTCaptcha și reCAPTCHA v2 au imagini variate și acolo vedeți generalizarea.”</p></div></details>
+    <details class="weak"><summary>Validarea YOLO e optimistă</summary><div class="a"><p>„mAP 1,0 e pe date din aceleași 8 pagini. Live a recunoscut corect toate tipurile, dar pe pagini fără CAPTCHA a dat alarme false.”</p></div></details>
+    <details class="weak"><summary>Agentul universal e cod, nu LLM</summary><div class="a"><p>„Bucla universală e deterministă, ca să fie previzibilă. Varianta cu LLM care alege uneltele e în run_2captcha.”</p></div></details>
+    <details class="weak"><summary>reCAPTCHA v2 e lent și instabil</summary><div class="a"><p>„~3/5, 3–4,5 minute, pentru că Google cere multe grile la rând. L-am pus ultimul ca să nu blocheze restul.”</p></div></details>
+  </section>
+
+  <section id="glosar" aria-labelledby="h-gl">
+    <h2 id="h-gl">Glosar</h2>
+    <div class="gloss">
+      <div><b>Visual grounding</b><p class="soft">Găsirea pe o imagine a elementului descris în cuvinte. Rezultatul e un dreptunghi.</p></div>
+      <div><b>Zero-shot</b><p class="soft">Modelul face sarcina fără să fi fost antrenat pe ea (Qwen, CLIP).</p></div>
+      <div><b>Fine-tuning</b><p class="soft">Pornești de la un model pre-antrenat și îl ajustezi pe datele tale.</p></div>
+      <div><b>mAP@50</b><p class="soft">Cât de bine detectează: un dreptunghi contează corect dacă se suprapune minim 50% cu cel adevărat. 1,0 = perfect.</p></div>
+      <div><b>CTC</b><p class="soft">Funcția de pierdere care lasă OCR-ul să învețe texte de lungimi diferite fără să știe unde e fiecare literă.</p></div>
+      <div><b>CER</b><p class="soft">Procentul de caractere greșite. 0,5% = 1 caracter greșit la 200.</p></div>
+      <div><b>Precision / recall</b><p class="soft">Din ce am ales, cât e corect / din ce trebuia ales, cât am găsit.</p></div>
+      <div><b>ReAct</b><p class="soft">Bucla agentului: gândește → alege unealta → vede rezultatul → repetă.</p></div>
+      <div><b>MLX</b><p class="soft">Framework-ul Apple pentru rularea modelelor pe GPU-ul din Mac M1–M4.</p></div>
+      <div><b>Out-of-distribution</b><p class="soft">Imagini diferite de cele de antrenare. Aici modelele greșesc cu încredere mare.</p></div>
+      <div><b>Familie de provocare</b><p class="soft">Felul în care se rezolvă (text, grilă, căsuță…), indiferent de site.</p></div>
+      <div><b>Human-in-the-loop</b><p class="soft">Omul face un pas (poarta Cloudflare), agentul face restul.</p></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const q = document.getElementById('q');
+q.addEventListener('input', () => {
+  const t = q.value.trim().toLowerCase();
+  document.querySelectorAll('[data-g]').forEach(g => {
+    let any = false;
+    g.querySelectorAll('details').forEach(d => {
+      const hit = !t || d.textContent.toLowerCase().includes(t);
+      d.classList.toggle('hidden', !hit);
+      if (hit) { any = true; d.open = !!t; }
+    });
+    g.classList.toggle('hidden', !any);
+  });
+});
+</script>

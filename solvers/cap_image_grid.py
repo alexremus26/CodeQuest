@@ -26,7 +26,7 @@ from agent.capabilities import Capability, Challenge, Family
 from core.types import Grounder, SolveResult
 from perception import recaptcha_v2_yolo as yolo
 from perception.recaptcha_v2_clip import canonical
-from perception.recaptcha_v2_layout import Layout, find_layout
+from perception.recaptcha_v2_layout import Layout, find_layout, fit_in_view
 from solvers.base import click_label
 from solvers.recaptcha_v2 import (HEADER_PROMPT, RecaptchaV2Solver, _error_shown,
                                   _parse_header, _selected)
@@ -152,6 +152,9 @@ class ImageGridCapability(Capability):
                 break
             img = browser.screenshot()
             L = self._layout(img)
+            if L is not None and fit_in_view(browser, L, img):  # butonul era sub marginea ecranului
+                img = browser.screenshot()
+                L = self._layout(img)
             if L is None:
                 break  # grila a dispărut: bifă verde / nivel trecut
             steps += 1

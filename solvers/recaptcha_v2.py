@@ -18,7 +18,7 @@ import numpy as np
 from core.types import BBox, CaptchaType, Detection, Grounder, SolveResult, Solver
 from perception import recaptcha_v2_yolo as yolo
 from perception.recaptcha_v2_clip import canonical, probs
-from perception.recaptcha_v2_layout import BLUE, Layout, find_layout
+from perception.recaptcha_v2_layout import BLUE, Layout, find_layout, fit_in_view
 from solvers.base import click_label
 
 HEADER_PROMPT = "Read all the text in this image, line by line. Output only the text."
@@ -195,6 +195,9 @@ class RecaptchaV2Solver(Solver):
                 break
             img = browser.screenshot()
             L = find_layout(img)
+            if L is not None and fit_in_view(browser, L, img):  # butonul era sub marginea ecranului
+                img = browser.screenshot()
+                L = find_layout(img)
             if L is None:
                 break  # bifă verde sau challenge închis
             steps += 1

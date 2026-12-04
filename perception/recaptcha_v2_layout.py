@@ -87,3 +87,16 @@ def find_layout(img: Image.Image) -> Layout | None:
     if len(xs) > 200:
         button = BBox(x1 + xs.min(), gy2 + ys.min(), x1 + xs.max(), gy2 + ys.max())
     return Layout(header, grid, n, button)
+
+
+def fit_in_view(browser, L: Layout, img: Image.Image) -> bool:
+    """Popup-ul cu poze iese din ecran pe jos (grila tăiată de margine sau butonul Verify/Skip sub ea),
+    deci agentul nu vede butonul. Derulează pagina cât să încapă tot. True dacă a derulat."""
+    W, H = L.grid.width, img.height
+    need = L.grid.y1 + W + 0.25 * W  # grila e pătrată (lată cât antetul) + rândul cu butonul
+    if need <= H - 4:
+        return False
+    browser.page.mouse.move(12, H * 0.5)  # rotița pe pagină, nu în iframe-ul popup-ului
+    browser.scroll(int(need - H + 30))
+    browser.wait(0.6)
+    return True
