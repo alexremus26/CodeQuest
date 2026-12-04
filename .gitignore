@@ -17,5 +17,6 @@ code*.tar.gz
 outputs.tar.gz
 
 # date generate local și weights descărcate automat
-data/
+/data/*
+!/data/real_eval/
 *.pt
