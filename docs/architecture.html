@@ -1,0 +1,253 @@
+<title>CAPTCHA Agent Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: o singură coloană — titlu scurt, figura mare, apoi starea pe componente */
+:root {
+  --bg: #f5f7f8; --surface: #ffffff; --fg: #15202b; --muted: #5b6b78; --line: #c9d3da;
+  --accent: #0e7c86; --accent-soft: #d9eff1; --ok: #1f8a4c; --todo: #9aa7b1;
+  --display: "Space Grotesk", system-ui, sans-serif;
+  --body: "Inter", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1519; --surface: #172026; --fg: #e3eaef; --muted: #93a3af; --line: #33434e;
+  --accent: #39b6c1; --accent-soft: #163a3f; --ok: #4cc27f; --todo: #5f6f7a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1519; --surface: #172026; --fg: #e3eaef; --muted: #93a3af; --line: #33434e;
+  --accent: #39b6c1; --accent-soft: #163a3f; --ok: #4cc27f; --todo: #5f6f7a; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--body); line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 1080px; margin: 0 auto; padding-block: 40px 56px; display: grid; gap: 28px; }
+h1 { font-family: var(--display); font-size: clamp(1.6rem, 3vw, 2.2rem); margin: 0; text-wrap: balance; }
+.lede { color: var(--muted); max-width: 65ch; margin: 6px 0 0; }
+.fig-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+figure { margin: 0; }
+svg { display: block; width: 100%; min-width: 760px; height: auto; color: var(--fg); }
+figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 12px; max-width: 75ch; }
+
+/* clase pentru SVG */
+.box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.brain { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+.dashed { stroke-dasharray: 6 5; }
+.todo-box { fill: none; stroke: var(--todo); stroke-dasharray: 5 4; }
+.chip { fill: var(--bg); stroke: var(--line); }
+.t-title { font: 700 14px var(--display); fill: currentColor; }
+.t-sub { font: 400 12px var(--body); fill: var(--muted); }
+.t-mono { font: 500 11.5px var(--mono); fill: currentColor; }
+.t-lane { font: 600 11px var(--body); fill: var(--muted); letter-spacing: 0.08em; }
+.t-edge { font: 500 11px var(--body); fill: var(--accent); }
+.t-todo { font: 500 11.5px var(--mono); fill: var(--todo); }
+.edge { stroke: currentColor; stroke-width: 1.5; fill: none; opacity: 0.75; }
+.edge-accent { stroke: var(--accent); stroke-width: 1.6; fill: none; }
+.dot-ok { fill: var(--ok); }
+.dot-todo { fill: none; stroke: var(--todo); stroke-width: 1.5; }
+.arrowhead { fill: currentColor; opacity: 0.75; }
+.arrowhead-accent { fill: var(--accent); }
+
+.status { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.status div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+.status h2 { font: 700 0.95rem var(--display); margin: 0 0 6px; }
+.status ul { margin: 0; padding-left: 18px; font-size: 0.9rem; }
+.ok { color: var(--ok); font-weight: 600; }
+.no { color: var(--muted); }
+code { font-family: var(--mono); font-size: 0.88em; }
+</style>
+
+<main>
+  <header>
+    <h1>CAPTCHA Agent Architecture</h1>
+    <p class="lede">Un LLM local alege pașii, modelele de viziune spun unde să acționeze, iar Playwright execută. Dacă agentul eșuează, preia pipeline-ul fix scris în cod.</p>
+  </header>
+
+  <div class="fig-wrap">
+  <figure>
+    <svg viewBox="0 0 1000 830" role="img" aria-label="Fluxul agentului: orchestratorul LLM alege tool-uri; tool-urile apelează navigarea, modelele de viziune, solverele și verificarea; acestea acționează asupra paginii prin Playwright. Orchestratorul în cod este fallback. Detectorul YOLO e antrenat offline pe screenshot-uri etichetate automat.">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" class="arrowhead"/>
+        </marker>
+        <marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" class="arrowhead-accent"/>
+        </marker>
+      </defs>
+
+      <!-- start -->
+      <rect x="390" y="12" width="220" height="32" rx="16" class="chip"/>
+      <text x="500" y="33" text-anchor="middle" class="t-mono">python -m scripts.run_2captcha</text>
+      <line x1="350" y1="44" x2="350" y2="78" class="edge" marker-end="url(#arr)"/>
+      <line x1="500" y1="44" x2="350" y2="44" class="edge"/>
+
+      <!-- CREIER -->
+      <rect x="40" y="80" width="620" height="84" rx="10" class="brain"/>
+      <text x="60" y="108" class="t-title">Creier · orchestrator LLM</text>
+      <text x="60" y="130" class="t-sub">qwen3-4b-instruct (Ollama) · LangChain tool calling</text>
+      <text x="60" y="149" class="t-sub">buclă ReAct · ≤ 12 pași · 45 s / decizie · succesul îl decide pagina</text>
+
+      <!-- FALLBACK -->
+      <rect x="720" y="80" width="240" height="84" rx="10" class="box dashed"/>
+      <text x="740" y="108" class="t-title">Orchestrator în cod</text>
+      <text x="740" y="130" class="t-sub">pipeline fix: navigare →</text>
+      <text x="740" y="149" class="t-sub">YOLO → solver → retry</text>
+      <line x1="660" y1="122" x2="718" y2="122" class="edge-accent dashed" marker-end="url(#arr-a)"/>
+      <text x="689" y="114" text-anchor="middle" class="t-edge">eșec</text>
+
+      <!-- TOOLS -->
+      <line x1="350" y1="164" x2="350" y2="194" class="edge-accent" marker-end="url(#arr-a)"/>
+      <text x="360" y="184" class="t-edge">alege tool + argumente</text>
+      <rect x="40" y="196" width="620" height="96" rx="10" class="box"/>
+      <text x="60" y="216" class="t-lane">TOOLS</text>
+      <g>
+        <rect x="55" y="224" width="140" height="24" rx="5" class="chip"/><text x="125" y="240" text-anchor="middle" class="t-mono">open_demo_page</text>
+        <rect x="205" y="224" width="140" height="24" rx="5" class="chip"/><text x="275" y="240" text-anchor="middle" class="t-mono">detect_captcha</text>
+        <rect x="355" y="224" width="140" height="24" rx="5" class="chip"/><text x="425" y="240" text-anchor="middle" class="t-mono">solve_captcha</text>
+        <rect x="505" y="224" width="140" height="24" rx="5" class="chip"/><text x="575" y="240" text-anchor="middle" class="t-mono">click_element</text>
+        <rect x="55" y="258" width="140" height="24" rx="5" class="chip"/><text x="125" y="274" text-anchor="middle" class="t-mono">type_text</text>
+        <rect x="205" y="258" width="140" height="24" rx="5" class="chip"/><text x="275" y="274" text-anchor="middle" class="t-mono">read_text</text>
+        <rect x="355" y="258" width="140" height="24" rx="5" class="chip"/><text x="425" y="274" text-anchor="middle" class="t-mono">check_result</text>
+        <rect x="505" y="258" width="140" height="24" rx="5" class="todo-box"/><text x="575" y="274" text-anchor="middle" class="t-todo">classify_challenge</text>
+      </g>
+
+      <!-- magistrala tools → module -->
+      <line x1="350" y1="292" x2="350" y2="316" class="edge"/>
+      <line x1="147" y1="316" x2="852" y2="316" class="edge"/>
+      <line x1="147" y1="316" x2="147" y2="338" class="edge" marker-end="url(#arr)"/>
+      <line x1="382" y1="316" x2="382" y2="338" class="edge" marker-end="url(#arr)"/>
+      <line x1="617" y1="316" x2="617" y2="338" class="edge" marker-end="url(#arr)"/>
+      <text x="360" y="309" class="t-edge">execută</text>
+      <!-- fallback apelează direct modulele -->
+      <line x1="900" y1="164" x2="900" y2="338" class="edge-accent dashed" marker-end="url(#arr-a)"/>
+      <text x="908" y="255" class="t-edge">direct</text>
+
+      <!-- MODULE -->
+      <!-- navigare -->
+      <rect x="40" y="340" width="215" height="160" rx="10" class="box"/>
+      <text x="56" y="366" class="t-title">Navigare</text>
+      <text x="56" y="386" class="t-mono">agent/navigator.py</text>
+      <text x="56" y="412" class="t-sub">1. găsește meniul lateral</text>
+      <text x="56" y="430" class="t-sub">2. crop + zoom pe meniu</text>
+      <text x="56" y="448" class="t-sub">3. găsește link-ul exact</text>
+      <text x="56" y="466" class="t-sub">4. click, așteaptă URL nou</text>
+      <text x="56" y="488" class="t-sub">8/8 link-uri corecte</text>
+
+      <!-- ochi -->
+      <rect x="275" y="340" width="215" height="160" rx="10" class="box"/>
+      <text x="291" y="366" class="t-title">Ochi</text>
+      <rect x="289" y="376" width="187" height="36" rx="6" class="chip"/>
+      <text x="299" y="391" class="t-mono">Qwen2.5-VL-3B · MLX</text>
+      <text x="299" y="405" class="t-sub">locate(X) → bbox · ask</text>
+      <rect x="289" y="418" width="187" height="36" rx="6" class="chip"/>
+      <text x="299" y="433" class="t-mono">YOLO11n · 8 clase</text>
+      <text x="299" y="447" class="t-sub">widget + tip · ~50 ms</text>
+      <rect x="289" y="460" width="187" height="30" rx="6" class="todo-box"/>
+      <text x="299" y="479" class="t-todo">EfficientNet · 18 clase</text>
+
+      <!-- solvere -->
+      <rect x="510" y="340" width="215" height="160" rx="10" class="box"/>
+      <text x="526" y="366" class="t-title">Solvere</text>
+      <text x="526" y="386" class="t-mono">solvers/registry.py</text>
+      <g>
+        <circle cx="531" cy="408" r="4" class="dot-ok"/><text x="541" y="412" class="t-mono">recaptcha_v3</text>
+        <circle cx="531" cy="428" r="4" class="dot-todo"/><text x="541" y="432" class="t-todo">normal</text>
+        <circle cx="531" cy="448" r="4" class="dot-todo"/><text x="541" y="452" class="t-todo">text</text>
+        <circle cx="531" cy="468" r="4" class="dot-todo"/><text x="541" y="472" class="t-todo">click</text>
+        <circle cx="626" cy="408" r="4" class="dot-todo"/><text x="636" y="412" class="t-todo">rotate</text>
+        <circle cx="626" cy="428" r="4" class="dot-todo"/><text x="636" y="432" class="t-todo">turnstile</text>
+        <circle cx="626" cy="448" r="4" class="dot-todo"/><text x="636" y="452" class="t-todo">recaptcha_v2</text>
+        <circle cx="626" cy="468" r="4" class="dot-todo"/><text x="636" y="472" class="t-todo">mtcaptcha</text>
+      </g>
+      <text x="526" y="492" class="t-sub">1 / 8 gata</text>
+
+      <!-- verificare -->
+      <rect x="745" y="340" width="215" height="160" rx="10" class="box"/>
+      <text x="761" y="366" class="t-title">Verificare</text>
+      <text x="761" y="386" class="t-mono">agent/verifier.py</text>
+      <text x="761" y="412" class="t-sub">citește mesajul paginii</text>
+      <text x="761" y="430" class="t-sub">„Captcha is passed</text>
+      <text x="761" y="448" class="t-sub">successfully!”</text>
+      <text x="761" y="472" class="t-sub">→ PASS · FAIL · niciun mesaj</text>
+
+      <!-- cereri de grounding către Ochi -->
+      <line x1="255" y1="396" x2="273" y2="396" class="edge-accent" marker-end="url(#arr-a)"/>
+      <line x1="510" y1="396" x2="492" y2="396" class="edge-accent" marker-end="url(#arr-a)"/>
+      <text x="264" y="530" text-anchor="middle" class="t-edge">„unde e X?” → bbox</text>
+      <line x1="264" y1="520" x2="264" y2="402" class="edge-accent dashed"/>
+      <line x1="500" y1="520" x2="500" y2="402" class="edge-accent dashed"/>
+      <text x="500" y="530" text-anchor="middle" class="t-edge">„unde e Check?”</text>
+
+      <!-- MÂINI -->
+      <line x1="147" y1="500" x2="147" y2="568" class="edge" marker-end="url(#arr)"/>
+      <text x="155" y="555" class="t-sub">click(x, y)</text>
+      <line x1="617" y1="500" x2="617" y2="568" class="edge" marker-end="url(#arr)"/>
+      <text x="625" y="555" class="t-sub">click · type · drag</text>
+      <line x1="382" y1="570" x2="382" y2="502" class="edge" marker-end="url(#arr)"/>
+      <text x="390" y="555" class="t-sub">screenshot</text>
+      <line x1="852" y1="500" x2="852" y2="568" class="edge" marker-end="url(#arr)"/>
+      <text x="860" y="555" class="t-sub">citește text</text>
+
+      <rect x="40" y="570" width="920" height="64" rx="10" class="box"/>
+      <text x="60" y="597" class="t-title">Mâini · browser/session.py (Playwright, Chromium)</text>
+      <text x="60" y="618" class="t-sub">screenshot · click(x, y) · type · drag · scroll — 1280×900, device_scale_factor = 1 (pixel de screenshot = coordonată de click)</text>
+
+      <!-- PAGINA -->
+      <line x1="420" y1="634" x2="420" y2="668" class="edge" marker-end="url(#arr)"/>
+      <text x="428" y="656" class="t-sub">acțiuni</text>
+      <line x1="580" y1="668" x2="580" y2="636" class="edge" marker-end="url(#arr)"/>
+      <text x="588" y="656" class="t-sub">pixeli</text>
+      <rect x="40" y="670" width="920" height="46" rx="10" class="box"/>
+      <text x="60" y="698" class="t-title">Pagina web</text>
+      <text x="160" y="698" class="t-sub">2captcha.com/demo · 8 tipuri · site nou: încă nesuportat (navigator + verifier specifice 2captcha)</text>
+
+      <!-- OFFLINE -->
+      <text x="40" y="752" class="t-lane">OFFLINE · ANTRENARE YOLO</text>
+      <rect x="40" y="764" width="200" height="50" rx="8" class="box"/>
+      <text x="56" y="785" class="t-mono">collect_screenshots.py</text>
+      <text x="56" y="803" class="t-sub">8 pagini × 40 + 40 negative</text>
+      <rect x="290" y="764" width="190" height="50" rx="8" class="box"/>
+      <text x="306" y="785" class="t-mono">data/yolo_widgets</text>
+      <text x="306" y="803" class="t-sub">etichete auto din DOM</text>
+      <rect x="530" y="764" width="190" height="50" rx="8" class="box"/>
+      <text x="546" y="785" class="t-mono">train_detector.py</text>
+      <text x="546" y="803" class="t-sub">YOLO11n COCO → 52 epoci</text>
+      <rect x="770" y="764" width="190" height="50" rx="8" class="box"/>
+      <text x="786" y="785" class="t-mono">yolo_widgets.pt</text>
+      <text x="786" y="803" class="t-sub">mAP50 1.0 pe validare</text>
+      <line x1="240" y1="789" x2="288" y2="789" class="edge" marker-end="url(#arr)"/>
+      <line x1="480" y1="789" x2="528" y2="789" class="edge" marker-end="url(#arr)"/>
+      <line x1="720" y1="789" x2="768" y2="789" class="edge" marker-end="url(#arr)"/>
+    </svg>
+    <figcaption>Linia punctată turcoaz este drumul de rezervă: dacă agentul LLM depășește 12 pași sau nu trece, orchestratorul în cod apelează direct aceleași module. Cererile „unde e X?” merg toate la Qwen2.5-VL, singura componentă care transformă o descriere în coordonate. Elementele gri, punctate, nu există încă.</figcaption>
+  </figure>
+  </div>
+
+  <section class="status" aria-label="Starea componentelor">
+    <div>
+      <h2>Funcționează</h2>
+      <ul>
+        <li><span class="ok">Navigare</span> prin grounding, 8/8</li>
+        <li><span class="ok">Detecție</span> YOLO, live 0.98</li>
+        <li><span class="ok">Agent LLM</span> cu fallback</li>
+        <li><span class="ok">reCAPTCHA v3</span> rezolvat cap-coadă</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Lipsește</h2>
+      <ul>
+        <li class="no">7 solvere: normal, text, click, rotate, turnstile, v2, MTCaptcha</li>
+        <li class="no">EfficientNet pe dataset-ul oficial</li>
+        <li class="no">rulare pe un site nou</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Rulare</h2>
+      <ul>
+        <li><code>ORCH=llm</code> agent LLM</li>
+        <li><code>DEBUG=1</code> imagini în <code>runs/debug</code></li>
+        <li><code>KEEP_OPEN=1</code> browserul rămâne deschis</li>
+        <li><code>GROUNDER=dom</code> test rapid fără Qwen</li>
+      </ul>
+    </div>
+  </section>
+</main>

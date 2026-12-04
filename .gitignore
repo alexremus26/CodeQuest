@@ -5,5 +5,17 @@ __pycache__/
 *.pyc
 weights/
 runs/
-training/data/manifest.csv
+training/data/manifest*.csv
 TASKS.md
+
+# Local secrets and transfer archives
+.env
+.env.*
+*.tar
+*.tar.gz
+code*.tar.gz
+outputs.tar.gz
+
+# date generate local și weights descărcate automat
+data/
+*.pt

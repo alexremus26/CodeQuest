@@ -5,7 +5,10 @@ FAILURE = ("incorrect", "try again", "failed", "error")
 
 def check(browser) -> bool | None:
     """True = trecut, False = picat, None = niciun mesaj încă."""
-    text = browser.page.locator("main").inner_text().lower()
+    main = browser.page.locator("main")
+    if main.count() == 0:  # ex. about:blank → nu așteptăm 30s după un <main> care nu există
+        return None
+    text = main.inner_text().lower()
     head = text[:600]  # mesajul de rezultat apare sus, lângă widget
     if any(s in head for s in FAILURE):
         return False
