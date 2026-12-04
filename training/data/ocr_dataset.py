@@ -9,6 +9,7 @@ Needs torch / torchvision / Pillow, so run it on the machine where you train.
 
 from __future__ import annotations
 
+import io
 import random
 from pathlib import Path
 
@@ -73,6 +74,23 @@ def split_samples(
     return train, val, test
 
 
+class JpegCompression:
+    """Random JPEG recompression; the live widget serves a JPEG with artifacts."""
+
+    def __init__(self, p: float = 0.35, quality: tuple[int, int] = (40, 90)) -> None:
+        self.p = p
+        self.quality = quality
+
+    def __call__(self, image: Image.Image) -> Image.Image:
+        if random.random() > self.p:
+            return image
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG", quality=random.randint(*self.quality))
+        buffer.seek(0)
+        with Image.open(buffer) as compressed:
+            return compressed.copy()
+
+
 def build_train_transforms() -> transforms.Compose:
     """Light augmentation; CAPTCHA letters stay upright.
 
@@ -94,8 +112,9 @@ def build_train_transforms() -> transforms.Compose:
                 [transforms.ColorJitter(brightness=0.35, contrast=0.35)], p=0.6
             ),
             transforms.RandomApply([transforms.RandomInvert()], p=0.10),
+            JpegCompression(p=0.35, quality=(40, 90)),
             transforms.RandomApply(
-                [transforms.GaussianBlur(3, sigma=(0.1, 1.0))], p=0.2
+                [transforms.GaussianBlur(3, sigma=(0.1, 1.2))], p=0.30
             ),
         ]
     )

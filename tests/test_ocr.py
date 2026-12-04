@@ -23,7 +23,7 @@ from perception.ocr import (
     greedy_decode,
     prepare_image,
 )
-from training.data.ocr_dataset import collate_ocr_batch, scan_samples
+from training.data.ocr_dataset import JpegCompression, collate_ocr_batch, scan_samples
 from training.data.synthetic import CHARSET, find_fonts, generate_image
 from training.train_ocr import levenshtein
 
@@ -77,6 +77,13 @@ def test_scan_samples_supports_synthetic_suffix(tmp_path) -> None:
     Image.new("RGB", (10, 10)).save(tmp_path / "._abc__000002.png")
     labels = {label for _, label in scan_samples(tmp_path)}
     assert labels == {"abc", "XY12"}
+
+
+def test_jpeg_compression_keeps_size_and_mode() -> None:
+    image = Image.new("L", (250, 50), 128)
+    compressed = JpegCompression(p=1.0)(image)
+    assert compressed.size == (250, 50)
+    assert compressed.mode == "L"
 
 
 def test_synthetic_generator_produces_variable_lengths(tmp_path) -> None:

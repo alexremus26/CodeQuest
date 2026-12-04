@@ -51,9 +51,13 @@ NOISE_COLORS = [
     (200, 40, 120),
 ]
 
+# The live widget has a lot of small red/pink dots.
+RED_NOISE = [(230, 80, 90), (220, 40, 60), (240, 130, 140), (200, 30, 50)]
+
 FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
     "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf",
     "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
     "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
@@ -83,14 +87,21 @@ def _draw_background(
     rng: random.Random,
     width: int,
     height: int,
+    *,
+    dots_range: tuple[int, int] = (15, 45),
+    red_noise_prob: float = 0.7,
 ) -> None:
     """Light background with coloured dots and a few thin lines."""
-    dots = rng.randint(8, 26)
+    dots = rng.randint(*dots_range)
     for _ in range(dots):
         x = rng.uniform(0, width)
         y = rng.uniform(0, height)
-        radius = rng.uniform(1.0, 3.2)
-        color = rng.choice(NOISE_COLORS)
+        radius = rng.uniform(0.8, 2.8)
+        color = (
+            rng.choice(RED_NOISE)
+            if rng.random() < red_noise_prob
+            else rng.choice(NOISE_COLORS)
+        )
         draw.ellipse(
             (x - radius, y - radius, x + radius, y + radius),
             fill=color,
@@ -139,23 +150,44 @@ def generate_image(
     fonts: list[str],
     width: int = 250,
     height: int = 50,
+    *,
+    spacing_range: tuple[float, float] = (-2.0, 1.5),
+    uppercase_prob: float = 0.3,
+    shadow_prob: float = 0.75,
+    shadow_offset: tuple[float, float] = (1.5, 3.5),
+    stroke_range: tuple[int, int] = (2, 3),
+    outline_prob: float = 0.75,
+    dots_range: tuple[int, int] = (15, 45),
+    red_noise_prob: float = 0.7,
 ) -> tuple[Image.Image, str]:
     """Return one synthetic CAPTCHA image and its label."""
-    label = "".join(rng.choice(CHARSET) for _ in range(rng.randint(4, 7)))
+    alphabet = (
+        string.digits + string.ascii_uppercase
+        if rng.random() < uppercase_prob
+        else CHARSET
+    )
+    label = "".join(rng.choice(alphabet) for _ in range(rng.randint(4, 7)))
     background = rng.choice([(255, 255, 255), (252, 252, 250), (248, 248, 248)])
     image = Image.new("RGB", (width, height), background)
     draw = ImageDraw.Draw(image)
-    _draw_background(draw, rng, width, height)
+    _draw_background(
+        draw,
+        rng,
+        width,
+        height,
+        dots_range=dots_range,
+        red_noise_prob=red_noise_prob,
+    )
 
     font_size = rng.randint(36, 48) - max(0, len(label) - 5) * 2
     font = _load_font(rng.choice(fonts), font_size)
 
-    outlined = rng.random() < 0.75
+    outlined = rng.random() < outline_prob
     color = rng.choice(TEXT_COLORS)
     if outlined:
         fill = rng.choice([(255, 255, 255), (250, 250, 250)])
         stroke_fill = color
-        stroke_width = rng.randint(2, 3)
+        stroke_width = rng.randint(*stroke_range)
     else:
         fill = color
         stroke_fill = color
@@ -163,7 +195,7 @@ def generate_image(
 
     # The live widget uses wide, bold glyphs that fill almost the whole crop.
     stretch = rng.uniform(1.0, 1.3) if outlined else rng.uniform(1.0, 1.15)
-    spacing = rng.uniform(0.5, 2.5)
+    spacing = rng.uniform(*spacing_range)
 
     entries: list[tuple[Image.Image, Image.Image | None, float]] = []
     for char in label:
@@ -179,7 +211,7 @@ def generate_image(
         tile = tile.resize((stretched_width, tile.height), Image.BICUBIC)
 
         shadow_tile = None
-        if rng.random() < 0.5:
+        if rng.random() < shadow_prob:
             shadow = tuple(max(0, channel // 2) for channel in color)
             shadow_tile = _render_char(
                 char,
@@ -197,34 +229,43 @@ def generate_image(
         entries.append((tile, shadow_tile, font.getlength(char) * stretch))
 
     total = sum(advance for _, _, advance in entries) + spacing * (len(label) - 1)
-    scale = min(1.0, (width - 10) / max(total, 1))
-    cursor = (width - total * scale) / 2
+    # Shrink if the text overflows, then widen the glyphs to fill ~90% of the
+    # crop like the live widget does (it has almost no side margins).
+    max_tile_height = max(tile.height for tile, _, _ in entries)
+    fit = min(
+        1.0,
+        (width - 10) / max(total, 1),
+        (height - 6) / max(max_tile_height, 1),
+    )
+    fill_factor = min(1.5, max(1.0, (width * 0.90) / max(total * fit, 1)))
+    scale_x = fit * fill_factor
+    scale_y = fit
+    cursor = (width - total * scale_x) / 2
 
     for tile, shadow_tile, advance in entries:
-        if scale < 1.0:
-            tile = tile.resize(
-                (max(1, int(tile.width * scale)), max(1, int(tile.height * scale))),
+        new_width = max(1, int(round(tile.width * scale_x)))
+        new_height = max(1, int(round(tile.height * scale_y)))
+        if (new_width, new_height) != tile.size:
+            tile = tile.resize((new_width, new_height), Image.BICUBIC)
+        if shadow_tile is not None:
+            shadow_tile = shadow_tile.resize(
+                (
+                    max(1, int(round(shadow_tile.width * scale_x))),
+                    max(1, int(round(shadow_tile.height * scale_y))),
+                ),
                 Image.BICUBIC,
             )
-            if shadow_tile is not None:
-                shadow_tile = shadow_tile.resize(
-                    (
-                        max(1, int(shadow_tile.width * scale)),
-                        max(1, int(shadow_tile.height * scale)),
-                    ),
-                    Image.BICUBIC,
-                )
 
-        jitter_x = rng.uniform(-1.0, 1.0) * scale
-        jitter_y = rng.uniform(-3.0, 3.0) * scale
-        x = int(cursor + (advance * scale - tile.width) / 2 + jitter_x)
+        jitter_x = rng.uniform(-1.0, 1.0) * scale_x
+        jitter_y = rng.uniform(-3.0, 3.0) * scale_y
+        x = int(cursor + (advance * scale_x - tile.width) / 2 + jitter_x)
         y = int((height - tile.height) / 2 + jitter_y)
 
         if shadow_tile is not None:
-            offset = int(round(rng.uniform(1.5, 3.5) * scale))
+            offset = int(round(rng.uniform(*shadow_offset) * scale_x))
             image.paste(shadow_tile, (x + offset, y + offset), shadow_tile)
         image.paste(tile, (x, y), tile)
-        cursor += advance * scale + spacing * scale
+        cursor += advance * scale_x + spacing * scale_x
 
     return image, label
 
@@ -235,13 +276,25 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--count", type=int, default=60000)
     parser.add_argument("--seed", type=int, default=1234)
     parser.add_argument("--width", type=int, default=250)
-    parser.add_argument("--height", type=int, default=64)
+    parser.add_argument("--height", type=int, default=50)
     parser.add_argument(
         "--font",
         action="append",
         default=[],
         help="bold TrueType font path (repeatable); autodetected if omitted",
     )
+    parser.add_argument("--spacing-min", type=float, default=-2.0)
+    parser.add_argument("--spacing-max", type=float, default=1.5)
+    parser.add_argument("--uppercase-prob", type=float, default=0.3)
+    parser.add_argument("--shadow-prob", type=float, default=0.75)
+    parser.add_argument("--shadow-offset-min", type=float, default=1.5)
+    parser.add_argument("--shadow-offset-max", type=float, default=3.5)
+    parser.add_argument("--stroke-min", type=int, default=2)
+    parser.add_argument("--stroke-max", type=int, default=3)
+    parser.add_argument("--outline-prob", type=float, default=0.75)
+    parser.add_argument("--dots-min", type=int, default=15)
+    parser.add_argument("--dots-max", type=int, default=45)
+    parser.add_argument("--red-noise-prob", type=float, default=0.7)
     args = parser.parse_args(argv)
 
     fonts = find_fonts(args.font or None)
@@ -252,7 +305,20 @@ def main(argv: list[str] | None = None) -> None:
 
     for index in range(args.count):
         rng = random.Random(args.seed + index)
-        image, label = generate_image(rng, fonts, args.width, args.height)
+        image, label = generate_image(
+            rng,
+            fonts,
+            args.width,
+            args.height,
+            spacing_range=(args.spacing_min, args.spacing_max),
+            uppercase_prob=args.uppercase_prob,
+            shadow_prob=args.shadow_prob,
+            shadow_offset=(args.shadow_offset_min, args.shadow_offset_max),
+            stroke_range=(args.stroke_min, args.stroke_max),
+            outline_prob=args.outline_prob,
+            dots_range=(args.dots_min, args.dots_max),
+            red_noise_prob=args.red_noise_prob,
+        )
         image.save(out / f"{label}__{index:06d}.png")
         if (index + 1) % 10000 == 0:
             print(f"  {index + 1}/{args.count}", flush=True)
