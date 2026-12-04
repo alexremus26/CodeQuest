@@ -12,7 +12,7 @@ from PIL import Image
 WEIGHTS = "weights/recaptcha_v2_yolo11x-seg.pt"
 URL = "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11x-seg.pt"
 COCO = {"bicycle": 1, "car": 2, "motorcycle": 3, "bus": 5, "boat": 8, "traffic light": 9,
-        "fire hydrant": 10, "parking meter": 12}
+        "fire hydrant": 10, "stop sign": 11, "parking meter": 12}
 
 
 @lru_cache(maxsize=1)

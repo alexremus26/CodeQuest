@@ -91,16 +91,17 @@ class MTCaptchaSolver(Solver):
                 browser.wait(2.5)  # widget-ul validează asincron în iframe
                 img = browser.screenshot()
                 steps += 2
-                if _green_check(img, field, box.x2):
-                    if not click_label(browser, self.grounder, "Check"):
-                        return SolveResult(success=False, answer=text, steps=steps, error="'Check' button not found")
-                    browser.wait(1.5)
-                    return SolveResult(success=False, answer=f"{text} ({engine}, try {attempt + 1})", steps=steps + 1)
+                # imagine nouă = răspuns greșit, MTCaptcha a reîncărcat → reîncearcă
                 if _diff(crop, img.crop(box.as_tuple())) >= 8:
-                    continue  # răspuns greșit: MTCaptcha a pus deja o imagine nouă
-                # imagine neschimbată = text prea scurt („Characters missing”); îl ștergem
-                for _ in range(len(text) + 2):
-                    browser.press("Backspace")
+                    continue
+                # imaginea NU s-a schimbat = text acceptat (bifa verde) sau complet:
+                # apăsăm Check indiferent dacă prindem verdele (detecția pe pixeli e nesigură),
+                # verifier-ul decide dacă a trecut cu adevărat
+                green = _green_check(img, field, box.x2)
+                if not click_label(browser, self.grounder, "Check"):
+                    return SolveResult(success=False, answer=text, steps=steps, error="'Check' button not found")
+                browser.wait(1.5)
+                return SolveResult(success=False, answer=f"{text} ({engine}, try {attempt + 1}, green={green})", steps=steps + 1)
             # recitirea aceleiași imagini dă același rezultat (temperatură 0) → cerem imagine nouă
             browser.click(*refresh)
             browser.wait(2.0)

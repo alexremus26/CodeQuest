@@ -19,9 +19,13 @@ CLASSES = {
     "stairs": ["stair", "stairs"], "bridge": ["bridge", "bridges"], "boat": ["boat", "boats"],
     "tractor": ["tractor", "tractors"], "chimney": ["chimney", "chimneys"], "palm tree": ["palm tree", "palm trees"],
     "mountain": ["mountain", "mountains or hills", "hill"], "parking meter": ["parking meter", "parking meters"],
+    # neal.fun „I'm Not a Robot”
+    "vegetable": ["vegetable", "vegetables"], "stop sign": ["stop sign", "stop signs"],
 }
 BACKGROUND = ["an empty road", "trees and vegetation", "a building", "the sky", "grass", "a sidewalk",
-              "a parking lot", "a street"]
+              "a parking lot", "a street",
+              # pentru nivelul „Vegetable”: fructele și non-mâncarea trebuie să piardă
+              "a fruit", "a banana", "grapes", "an apple", "a toy", "a cartoon character"]
 # prompturi mai descriptive pentru unele clase (CLIP le leagă mai bine de imagine)
 PROMPT = {
     "crosswalk": "a pedestrian crosswalk with white zebra stripes painted on the road",
@@ -29,6 +33,7 @@ PROMPT = {
     "stairs": "outdoor stairs with steps",
     "mountain": "mountains or hills in the distance",
     "taxi": "a yellow taxi cab",
+    "vegetable": "a vegetable such as a carrot, onion, corn, eggplant or pepper",
 }
 
 
