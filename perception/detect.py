@@ -63,6 +63,10 @@ def detect(browser, grounder: Grounder) -> Challenge:
         return Challenge(Family.IMAGE_GRID, target=target, region=region,
                          submit_label="Verify", conf=0.8, extra={"n": L.n if L else None, "instruction": instr})
 
+    # 3a) întrebare de răspuns (Text Captcha): o propoziție-întrebare, fără imagine de citit
+    if "?" in low and "select" not in low and not any(h in low for h in _TEXT_HINT):
+        return Challenge(Family.QUESTION, submit_label="Check", conf=0.7, extra={"instruction": instr})
+
     # 3) text distorsionat
     if any(h in low for h in _TEXT_HINT):
         return Challenge(Family.TEXT, submit_label="Submit", conf=0.7, extra={"instruction": instr})
@@ -93,4 +97,6 @@ def detect(browser, grounder: Grounder) -> Challenge:
     # 7) clasificator pe zona centrală
     region = img.crop((img.width // 3, img.height // 4, 2 * img.width // 3, 3 * img.height // 4))
     fam, target, conf = _classifier_family(region)
+    if conf < 0.6:  # clasificatorul ghicește din lipsă de altceva (ex. pagină index cu link-uri) → necunoscut
+        fam = Family.UNKNOWN
     return Challenge(fam, target=target, conf=conf, extra={"instruction": instr})

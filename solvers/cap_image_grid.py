@@ -83,8 +83,25 @@ class ImageGridCapability(Capability):
         if L is not None and L.button is not None:
             browser.click(*L.button.center)
             return True
-        labels = ([ch.submit_label] if ch.submit_label else []) + ["Verify", "Check", "Submit"]
-        return any(lab and click_label(browser, self.grounder, lab) for lab in labels)
+        if L is None:
+            labels = ([ch.submit_label] if ch.submit_label else []) + ["Verify", "Check", "Submit"]
+            return any(lab and click_label(browser, self.grounder, lab) for lab in labels)
+        # fără nimic de selectat butonul devine „Skip” (nu „Verify”); Qwen, întrebat de un text absent,
+        # inventează un box → click la întâmplare. Acceptăm DOAR box-uri din banda de sub grilă.
+        g, W = L.grid, L.grid.width
+        band = (g.x1, g.y2, g.x2, g.y2 + 0.35 * W)
+        img = browser.screenshot()
+        for lab in ([ch.submit_label] if ch.submit_label else []) + ["Verify", "Skip", "Next", "Submit"]:
+            if not lab:
+                continue
+            for b in self.grounder.locate(img, lab):
+                cx, cy = b.center
+                if band[0] <= cx <= band[2] and band[1] <= cy <= band[3]:
+                    browser.click(cx, cy)
+                    return True
+        # ultima variantă: butonul stă mereu în dreapta-jos, sub grilă (reCAPTCHA și neal)
+        browser.click(g.x2 - 0.12 * W, g.y2 + 0.11 * W)
+        return True
 
     # ---------- o rundă (o grilă) ----------
     def _round(self, browser, img, L: Layout, ch: Challenge, first: bool, log: list) -> str | None:

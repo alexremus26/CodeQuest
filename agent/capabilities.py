@@ -18,6 +18,7 @@ class Family:
     ROTATE = "rotate"          # rotește imaginea până e dreaptă (Rotate, neal Rotation)
     CLICK_ORDER = "click_order"  # click pe iconițe într-o ordine (Click captcha)
     PASSIVE = "passive"        # fără provocare vizibilă, doar un buton (reCAPTCHA v3)
+    QUESTION = "question"      # întrebare în text de răspuns (Text Captcha: „If tomorrow is…?”)
     UNKNOWN = "unknown"
 
 
@@ -38,6 +39,19 @@ class Capability(ABC):
 
     @abstractmethod
     def solve(self, browser, grounder: Grounder, ch: Challenge) -> SolveResult: ...
+
+
+class QuestionCapability(Capability):
+    """Întrebare text → LLM local răspunde → scrie → trimite. Refolosește solvers/text.py (5/5 pe 2captcha)."""
+    family = Family.QUESTION
+
+    def __init__(self, grounder: Grounder):
+        from solvers.text import TextSolver
+        self._s = TextSolver(grounder)
+
+    def solve(self, browser, grounder, ch):
+        from core.types import CaptchaType, Detection
+        return self._s.solve(browser, Detection(CaptchaType.TEXT, ch.region, ch.conf))
 
 
 # registry familie → capability, umplut de init_capabilities()
@@ -64,6 +78,7 @@ def init_capabilities(grounder: Grounder) -> None:
                 CheckboxCapability(grounder), RotateCapability(grounder),
                 PassiveCapability(grounder)):
         register(cap)
+    register(QuestionCapability(grounder))
     try:  # click_order e opțional (cel mai fragil)
         from solvers.cap_click_order import ClickOrderCapability
         register(ClickOrderCapability(grounder))

@@ -4,7 +4,8 @@
 
 Human-in-the-loop: dacă apare o poartă anti-bot (ex. Cloudflare), TU o treci (ești om), apoi Enter.
 
-    python -m scripts.solve                                  # implicit neal.fun/not-a-robot
+    python -m scripts.solve https://2captcha.com/demo/       # pornește direct
+    python -m scripts.solve https://neal.fun/not-a-robot/ --gate   # pauză ca să treci tu Cloudflare
     python -m scripts.solve https://2captcha.com/demo/normal
     python -m scripts.solve https://orice-site.com --steps 8
 """
@@ -20,7 +21,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("url", nargs="?", default=URL)
     ap.add_argument("--steps", type=int, default=10)
-    ap.add_argument("--no-wait", action="store_true", help="nu aștepta Enter (site fără poartă)")
+    ap.add_argument("--gate", action="store_true", help="așteaptă Enter: ca să treci tu o poartă anti-bot (ex. neal.fun)")
     a = ap.parse_args()
     print("Încarc modelele...", flush=True)
     with gpu_lock():
@@ -29,8 +30,8 @@ def main():
         g = QwenGrounder()
         with Browser(headless=False) as b:
             b.goto(a.url)
-            if not a.no_wait:
-                input("\n>>> Treci de eventuala poartă anti-bot, apoi Enter...")
+            if a.gate:
+                input("\n>>> Treci de poarta anti-bot, apoi Enter...")
             log = UniversalAgent(b, g).run(max_steps=a.steps)
             print("\nRezultat:")
             for i, s in enumerate(log, 1):

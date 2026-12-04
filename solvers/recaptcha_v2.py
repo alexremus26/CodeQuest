@@ -177,9 +177,11 @@ class RecaptchaV2Solver(Solver):
         img = browser.screenshot()
         self._dbg(img, "verify")
         L2 = find_layout(img) or L
-        if L2.button is None:
-            return "verify button not found"
-        browser.click(*L2.button.center)
+        if L2.button is not None:
+            browser.click(*L2.button.center)
+        else:  # butonul („Skip” când nu e nimic de selectat) stă mereu în dreapta-jos, sub grilă
+            g, W = L2.grid, L2.grid.width
+            browser.click(g.x2 - 0.12 * W, g.y2 + 0.11 * W)
         return None
 
     def solve(self, browser, det: Detection) -> SolveResult:

@@ -13,15 +13,17 @@ DEMO_URL = "https://2captcha.com/demo/"
 MENU_REGION = "sidebar navigation menu"
 
 # Tipurile cerute în Tabelul 1 și textul link-ului pe care îl caută grounding-ul.
+# Ordinea = de la cel mai sigur la cel mai riscant: reCAPTCHA v2 ultimul (Google cere multe grile,
+# minute întregi) ca să nu blocheze restul.
 TARGETS: dict[CaptchaType, str] = {
+    CaptchaType.RECAPTCHA_V3: "reCAPTCHA v3",
     CaptchaType.NORMAL: "Normal Captcha",
-    CaptchaType.CLICK: "Click captcha",
-    CaptchaType.ROTATE: "Rotate captcha",
     CaptchaType.TEXT: "Text Captcha",
     CaptchaType.TURNSTILE: "Cloudflare Turnstile",
-    CaptchaType.RECAPTCHA_V2: "reCAPTCHA v2",
-    CaptchaType.RECAPTCHA_V3: "reCAPTCHA v3",
+    CaptchaType.ROTATE: "Rotate captcha",
+    CaptchaType.CLICK: "Click captcha",
     CaptchaType.MTCAPTCHA: "MTCaptcha",
+    CaptchaType.RECAPTCHA_V2: "reCAPTCHA v2",
 }
 
 _region_cache: dict[str, BBox] = {}  # url → zona meniului (nu se mută între vizite)

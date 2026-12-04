@@ -46,7 +46,33 @@ class UniversalAgent:
         adv = verifier.advanced(self.b, before)
         return f"{ch.family} target={ch.target!r} → {'avansat' if adv else 'blocat'}", bool(adv)
 
+    def run_index(self, max_steps_each: int = 3) -> list[str]:
+        """Pagina e un index de demo-uri (ex. 2captcha.com/demo/): deschide pe rând link-urile
+        spre tipurile de CAPTCHA cunoscute (prin visual grounding), rezolvă, revine la index."""
+        from agent import navigator
+        start, log = self.b.url, []
+        for label in navigator.TARGETS.values():
+            self.b.goto(start)
+            print(f"\n▶ {label}", flush=True)
+            if not navigator.open_link(self.b, self.g, label):
+                log.append(f"{label}: link negăsit")
+                continue
+            passed = False
+            for _ in range(max_steps_each):
+                desc, adv = self.step()
+                print(f"    {desc}", flush=True)
+                if adv:
+                    passed = True
+                    break
+            log.append(f"{label}: {'avansat' if passed else 'blocat'}")
+        return log
+
     def run(self, max_steps: int = 10) -> list[str]:
+        # pagină fără provocare, dar cu link-uri spre demo-uri → mod index
+        first = detect(self.b, self.g)
+        if first.family == caps.Family.UNKNOWN:
+            print("  nicio provocare pe pagină → mod index: deschid link-urile pe rând", flush=True)
+            return self.run_index()
         log, stuck = [], 0
         for _ in range(max_steps):
             desc, adv = self.step()
