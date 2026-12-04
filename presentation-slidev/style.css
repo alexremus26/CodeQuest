@@ -1,0 +1,93 @@
+:root {
+  --slidev-theme-primary: #0e7c86;
+  --slidev-theme-primary-light: #d9eff1;
+}
+
+.slidev-layout h1 {
+  letter-spacing: -0.02em;
+}
+
+/* ---------- cover ---------- */
+
+.slidev-layout.hero {
+  background:
+    radial-gradient(1200px 600px at 15% 10%, #145a63 0%, transparent 55%),
+    radial-gradient(900px 500px at 90% 90%, #0b3b42 0%, transparent 60%),
+    #0a2226;
+  color: #eef7f8;
+}
+
+.slidev-layout.hero h1 {
+  color: #ffffff;
+  font-size: 4rem;
+  line-height: 1.02;
+}
+
+.slidev-layout.hero h2 {
+  color: #c7e6e9;
+  font-weight: 500;
+}
+
+.badge {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1px solid #39b6c1;
+  border-radius: 999px;
+  color: #8fdde3;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  margin-bottom: 28px;
+}
+
+/* ---------- metrics ---------- */
+
+.metric-card {
+  border: 1px solid #d7e1e4;
+  border-radius: 12px;
+  padding: 14px 10px;
+  background: #f8fbfb;
+}
+
+.metric {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: #0e7c86;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-label {
+  font-size: 0.72rem;
+  color: #5b6b78;
+  margin-top: 4px;
+}
+
+/* ---------- architecture image ---------- */
+
+.arch {
+  height: 66vh;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.arch-right {
+  height: 72vh;
+  width: 100%;
+  object-fit: contain;
+}
+
+/* ---------- tables ---------- */
+
+.slidev-layout table {
+  font-size: 0.86rem;
+}
+
+.slidev-layout th {
+  color: #0e7c86;
+}
+
+.slidev-layout code {
+  font-size: 0.85em;
+}
