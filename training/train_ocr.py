@@ -43,6 +43,7 @@ from perception.ocr import (
 from training.data.ocr_dataset import (
     OCRDataset,
     build_charset,
+    collate_ocr_batch,
     scan_samples,
     split_samples,
 )
@@ -137,6 +138,7 @@ def make_loader(
         pin_memory=torch.cuda.is_available(),
         persistent_workers=workers > 0,
         drop_last=train,
+        collate_fn=collate_ocr_batch,
     )
 
 
@@ -166,9 +168,10 @@ def run_epoch(
     started = time.time()
 
     with torch.set_grad_enabled(train):
-        for step, (images, targets) in enumerate(loader, start=1):
+        for step, (images, targets, target_lengths) in enumerate(loader, start=1):
             images = images.to(device, non_blocking=True)
             targets = targets.to(ctc_device, non_blocking=True)
+            target_lengths = target_lengths.to(ctc_device, non_blocking=True)
             batch_size = images.size(0)
 
             aux_logits = None
@@ -179,12 +182,6 @@ def run_epoch(
             time_steps = log_probs.size(0)
             input_lengths = torch.full(
                 (batch_size,), time_steps, dtype=torch.long, device=ctc_device
-            )
-            target_lengths = torch.full(
-                (batch_size,),
-                targets.size(1),
-                dtype=torch.long,
-                device=ctc_device,
             )
             loss = criterion(
                 log_probs.to(ctc_device),
@@ -209,8 +206,12 @@ def run_epoch(
                 optimizer.step()
 
             results = greedy_decode(log_probs.detach().cpu(), idx_to_char)
-            for result, row in zip(results, targets.detach().cpu().tolist()):
-                truth = "".join(idx_to_char[index] for index in row)
+            for result, row, length in zip(
+                results,
+                targets.detach().cpu().tolist(),
+                target_lengths.detach().cpu().tolist(),
+            ):
+                truth = "".join(idx_to_char[index] for index in row[:length])
                 exact += int(result.text == truth)
                 edits += levenshtein(result.text, truth)
                 target_chars += len(truth)
@@ -272,6 +273,13 @@ def main(argv: list[str] | None = None) -> None:
         default="dataset/dataset/classic character CAPTCHA",
         help="folder with the CAPTCHA images (labels are the file names)",
     )
+    parser.add_argument(
+        "--extra-root",
+        action="append",
+        default=[],
+        help="additional image folder(s) to mix in, e.g. synthetic real-style "
+        "CAPTCHAs (repeatable)",
+    )
     parser.add_argument("--limit", type=int, default=0, help="0 = all images")
     parser.add_argument("--epochs", type=int, default=25)
     parser.add_argument("--batch-size", type=int, default=64)
@@ -311,6 +319,8 @@ def main(argv: list[str] | None = None) -> None:
         torch.backends.cudnn.benchmark = True
 
     samples = scan_samples(args.root)
+    for extra_root in args.extra_root:
+        samples.extend(scan_samples(extra_root))
     if args.limit and args.limit < len(samples):
         samples = random.Random(args.seed).sample(samples, args.limit)
     train_samples, val_samples, test_samples = split_samples(
@@ -546,6 +556,7 @@ def main(argv: list[str] | None = None) -> None:
         "train_samples": len(train_samples),
         "val_samples": len(val_samples),
         "test_samples": len(test_samples),
+        "extra_roots": args.extra_root,
         "batch_size": args.batch_size,
         "lr": args.lr,
         "device": device.type,
@@ -563,14 +574,19 @@ def main(argv: list[str] | None = None) -> None:
         model.eval()
         offset = 0
         with torch.inference_mode():
-            for images, targets in test_loader:
+            for images, targets, target_lengths in test_loader:
                 results = greedy_decode(
                     model(images.to(device)).cpu(), idx_to_char
                 )
                 batch_paths = test_samples[offset : offset + images.size(0)]
                 offset += images.size(0)
-                for result, row, (path, _) in zip(results, targets.tolist(), batch_paths):
-                    truth = "".join(idx_to_char[index] for index in row)
+                for result, row, length, (path, _) in zip(
+                    results,
+                    targets.tolist(),
+                    target_lengths.tolist(),
+                    batch_paths,
+                ):
+                    truth = "".join(idx_to_char[index] for index in row[:length])
                     writer.writerow(
                         [str(path), truth, result.text, f"{result.confidence:.4f}",
                          int(result.text == truth)]

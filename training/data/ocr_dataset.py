@@ -21,7 +21,12 @@ from perception.ocr import IMG_HEIGHT, IMG_WIDTH, prepare_image
 
 
 def scan_samples(folder: str | Path) -> list[tuple[Path, str]]:
-    """Return ``(image_path, label)`` for every valid PNG in ``folder``."""
+    """Return ``(image_path, label)`` for every valid PNG in ``folder``.
+
+    The label is the file stem. Synthetic images use ``<label>__<id>.png`` so
+    several images can share the same label; everything before ``__`` is the
+    label. Real dataset images (``hIJXnF.png``) are unaffected.
+    """
     folder = Path(folder)
     if not folder.is_dir():
         raise FileNotFoundError(f"Dataset folder not found: {folder}")
@@ -29,8 +34,8 @@ def scan_samples(folder: str | Path) -> list[tuple[Path, str]]:
     samples: list[tuple[Path, str]] = []
     skipped = 0
     for path in sorted(folder.glob("*.png")):
-        label = path.stem
-        if label.isascii() and label.isalnum():
+        label = path.stem.split("__", 1)[0]
+        if label.isascii() and label.isalnum() and 1 <= len(label) <= 12:
             samples.append((path, label))
         else:
             skipped += 1
@@ -88,6 +93,7 @@ def build_train_transforms() -> transforms.Compose:
             transforms.RandomApply(
                 [transforms.ColorJitter(brightness=0.35, contrast=0.35)], p=0.6
             ),
+            transforms.RandomApply([transforms.RandomInvert()], p=0.10),
             transforms.RandomApply(
                 [transforms.GaussianBlur(3, sigma=(0.1, 1.0))], p=0.2
             ),
@@ -130,3 +136,21 @@ class OCRDataset(Dataset):
             [self.char_to_idx[char] for char in label], dtype=torch.long
         )
         return tensor, target
+
+
+def collate_ocr_batch(
+    batch: list[tuple[torch.Tensor, torch.Tensor]],
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Pad variable-length targets and return their real lengths for CTC.
+
+    Returns ``(images, padded_targets, target_lengths)``. Padding uses index 0
+    (the CTC blank); ``target_lengths`` tells the loss where the real label
+    ends, so labels of 4-7 characters can share a batch.
+    """
+    images, targets = zip(*batch)
+    lengths = torch.tensor([target.numel() for target in targets], dtype=torch.long)
+    max_length = int(lengths.max())
+    padded = torch.zeros((len(targets), max_length), dtype=torch.long)
+    for index, target in enumerate(targets):
+        padded[index, : target.numel()] = target
+    return torch.stack(images, dim=0), padded, lengths

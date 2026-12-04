@@ -9,6 +9,9 @@ model and saves it to a temporary file.
 
 from __future__ import annotations
 
+import random
+
+import pytest
 import torch
 from PIL import Image
 
@@ -20,6 +23,8 @@ from perception.ocr import (
     greedy_decode,
     prepare_image,
 )
+from training.data.ocr_dataset import collate_ocr_batch, scan_samples
+from training.data.synthetic import CHARSET, find_fonts, generate_image
 from training.train_ocr import levenshtein
 
 
@@ -52,6 +57,38 @@ def test_auxiliary_head_shapes() -> None:
     log_probs, aux_logits = model(torch.zeros(2, 1, IMG_HEIGHT, IMG_WIDTH), aux_length=6)
     assert log_probs.shape[1:] == (2, 63)
     assert aux_logits.shape == (2, 6, 63)
+
+
+def test_collate_pads_variable_lengths() -> None:
+    batch = [
+        (torch.zeros(1, IMG_HEIGHT, IMG_WIDTH), torch.tensor([1, 2, 3])),
+        (torch.zeros(1, IMG_HEIGHT, IMG_WIDTH), torch.tensor([4, 5])),
+    ]
+    images, targets, lengths = collate_ocr_batch(batch)
+    assert images.shape == (2, 1, IMG_HEIGHT, IMG_WIDTH)
+    assert targets.shape == (2, 3)
+    assert lengths.tolist() == [3, 2]
+    assert targets[1].tolist() == [4, 5, 0]
+
+
+def test_scan_samples_supports_synthetic_suffix(tmp_path) -> None:
+    Image.new("RGB", (10, 10)).save(tmp_path / "abc__000001.png")
+    Image.new("RGB", (10, 10)).save(tmp_path / "XY12.png")
+    Image.new("RGB", (10, 10)).save(tmp_path / "._abc__000002.png")
+    labels = {label for _, label in scan_samples(tmp_path)}
+    assert labels == {"abc", "XY12"}
+
+
+def test_synthetic_generator_produces_variable_lengths(tmp_path) -> None:
+    try:
+        fonts = find_fonts()
+    except SystemExit:
+        pytest.skip("no bold TrueType font available")
+    for seed in range(5):
+        image, label = generate_image(random.Random(seed), fonts)
+        assert image.size == (250, 50)
+        assert 4 <= len(label) <= 7
+        assert set(label) <= set(CHARSET)
 
 
 def test_checkpoint_roundtrip(tmp_path) -> None:
