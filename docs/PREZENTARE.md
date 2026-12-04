@@ -6,6 +6,8 @@ Toate figurile sunt în **`docs/prezentare/`** (în git). Cifrele de mai jos sun
 
 Regulamentul cere explicit în prezentare: **logica aplicației (cum sunt îmbinați algoritmii)**, **etapele de dezvoltare**, **arhitectura**, **curbele de învățare**, **metricile (primare și număr de treceri)** și **demo pe 5 cazuri consecutive**. Fiecare slide de mai jos are în paranteză criteriul pe care îl acoperă.
 
+> **Update important (5 decembrie 2026):** pe 2captcha, **YOLO11n + Qwen2.5-VL sunt pe drumul principal**. EfficientNet-B0 și CRNN+CTC sunt integrate și au rezultate foarte bune pe dataset, dar pe 2captcha stilul imaginilor diferă, deci acolo nu decid. Detalii în secțiunea **„Adevărul despre modelele antrenate”** de la final.
+
 ---
 
 ## Punctajul și unde îl luăm
@@ -72,6 +74,7 @@ Mesaj cheie: *„Creierul decide, ochii (modelele) văd, mâinile (Playwright) e
 - LLM-ul alege tool-ul pe baza output-ului detecției → *„orchestrator pe baza output-ului”*.
 - Siguranțe: max 12 pași, 45 s / decizie, **succesul îl decide pagina, nu LLM-ul**, fallback pe un orchestrator fix în cod.
 - O lecție de spus: varianta „qwen3:4b” gândea >1.500 de tokeni pe decizie (>100 s); am trecut pe varianta *instruct* → **0,8 s / decizie**.
+- **Corectură importantă:** bucla universală `solve` e **deterministă** (`detect → familie → solver → verificare`), nu condusă de LLM. LLM-ul alege unelte doar în `run_2captcha`, cu `ORCH=llm`.
 
 ## Slide 7 — Modelele de clasificare/detecție *(3p identificare + 3p implementare + parte din 10p)*
 **Figura: `docs/prezentare/modele.png`**
@@ -84,6 +87,8 @@ Clasificare pe **două niveluri**:
 
 Plus OCR: **CRNN + CTC** (antrenat de noi) pentru text deformat.
 
+**Pe 2captcha, doar YOLO decide tipul**; EfficientNet-B0 e integrat, dar e ultimul fallback și nu se ajunge la el pe paginile 2captcha. Valoarea lui e pe dataset.
+
 ## Slide 8 — Antrenare și curbe de învățare *(10p antrenare + 8p curbe — cele mai importante)*
 Câte un grafic per model; **discutați-le, nu doar le arătați**.
 
@@ -95,12 +100,12 @@ Câte un grafic per model; **discutați-le, nu doar le arătați**.
 **EfficientNet-B0** — `classifier_curbe.png`, `classifier_confusion.png`
 - Date: dataset-ul oficial, 18 clase + o clasă sintetică „other” (pentru imagini necunoscute).
 - Fine-tuning în 2 faze: 3 epoci doar head-ul, apoi 8 epoci tot modelul. Test accuracy **1.0**, macro-F1 **1.0**.
-- Detaliu care contează: **padding la pătrat, nu resize** — cu resize simplu ieșea 83/90, cu padding **90/90**.
+- Detaliu care contează: **padding la pătrat, nu resize** — cu padding, verificarea noastră a dat **72/72**.
 
 **CRNN + CTC (OCR)** — `ocr_curbe.png`
 - Date: dataset + **date sintetice în stilul real** (litere conturate, lungime variabilă), ~107k imagini.
 - **97,2% potrivire exactă**, CER 0,005 pe test.
-- Lecție: prima versiune dădea 0/5 pe 2captcha (stil diferit + lungime fixă 6); a doua, cu date sintetice și fără lungime fixă, citește corect imaginea reală.
+- Lecție: prima versiune dădea 0/5 pe 2captcha (stil diferit + lungime fixă 6); a doua, cu date sintetice și fără lungime fixă, citește corect imaginea originală (**W9H5K**), dar pe crop-ul din screenshot greșește (**WI5K**). Pe 2captcha, OCR-ul principal e Qwen-VL.
 
 ## Slide 9 — Extragere și preprocesare *(3p)*
 Lanțul cerut de regulament („extragere și preprocesare **înainte** de inferența clasificatorului”):
@@ -108,7 +113,7 @@ Lanțul cerut de regulament („extragere și preprocesare **înainte** de infer
 Exemple concrete de preprocesare:
 - **pad la pătrat** + normalizare ImageNet pentru clasificator;
 - **izolare pe culoare** (canalul albastru) ca să scoatem liniile roșii de zgomot (nivelul „Wiggles” de pe neal.fun);
-- **margine albă de 40 px** în jurul crop-ului → OCR-ul citește „W9H5K” corect în loc de „N9H5K”;
+- **margine albă de 40 px** în jurul crop-ului — utilă pe imaginea originală; pe crop-ul din screenshot, CRNN citește „WI5K”, deci pe 2captcha readerul principal e Qwen-VL;
 - grayscale, binarizare, morfologie (OpenCV).
 
 ## Slide 10 — Agenți pe subtipuri *(8p)*
@@ -117,7 +122,7 @@ Nu un solver per site, ci **unul per familie de provocare**, care merge oriunde 
 
 | Familie | Exemple | Model |
 |---|---|---|
-| Text deformat | Normal, MTCaptcha, neal Wiggles | CRNN + Qwen-VL |
+| Text deformat | Normal, MTCaptcha, neal Wiggles | Qwen-VL (fallback CRNN) |
 | Grilă de imagini | reCAPTCHA v2, neal Stop Signs/Vegetables | YOLO11x-seg + CLIP |
 | Căsuță | Turnstile, „I'm not a robot” | Qwen-VL grounding |
 | Rotire | Rotate captcha, neal Rotation | CLIP + OpenCV |
@@ -180,3 +185,48 @@ Fiecare să poată explica, fără să citească:
 ## Atenție la regulament
 - Regulamentul cere AI folosit **asistiv**. Prezentați munca ca a echipei și asigurați-vă că fiecare **înțelege și poate explica** ce a făcut.
 - La predare: **arhivă cu numele echipei** (cod + prezentare + resurse). Weights-urile (`weights/`) nu sunt în git — includeți-le separat sau dați instrucțiunile de descărcare.
+
+---
+
+## Adevărul despre modelele antrenate (pentru Q&A)
+
+### Trei modele antrenate de noi
+
+**YOLO11n (detector + tip)** — folosit.
+- Pe screenshot găsește widget-ul CAPTCHA și spune ce tip e, din 8.
+- În `run_2captcha` rulează la fiecare tip și decide ce solver se cheamă; a detectat corect toate tipurile, cu încredere **0,96–0,98**.
+- În agentul universal e plasă de siguranță: familia o decide întâi Qwen, citind instrucțiunea; YOLO intră când instrucțiunea lipsește. La reCAPTCHA v3, familia a venit din YOLO.
+- Onest: validarea cu **mAP 1.0** e optimistă, pentru că datele de validare vin din aceleași pagini ca antrenarea.
+
+**EfficientNet-B0 (clasificator)** — integrat, dar **nu decide nimic pe 2captcha**.
+- Recunoaște tipul de puzzle din dataset: **18 clase + „other”**.
+- În `run_2captcha` e un tool opțional (`classify_challenge`), iar în rulările agentului LLM nu a fost apelat niciodată.
+- În agentul universal e ultima variantă din detecție, folosită doar dacă e sigur (peste 0,6). Pe paginile 2captcha nu se ajunge la el.
+- Pe crop-uri reale greșește cu încredere mare: widget-ul Turnstile a fost clasificat **„distorted_word” cu 0,998**.
+- Rezultate pe dataset, reale: **test accuracy 1.0, macro-F1 1.0, 72/72** la verificare, plus curbele de învățare. Valoarea lui e pe puzzle-urile de tip dataset, adică pe site-ul organizatorilor, nu pe 2captcha.
+
+**CRNN + CTC (OCR)** — integrat, dar practic **nu contribuie pe 2captcha**.
+- Pe 2captcha munca o face Qwen: la Normal, Qwen e prima încercare și reușește din prima; la MTCaptcha, CRNN e folosit doar dacă Qwen lipsește, adică niciodată în rulările noastre.
+- Stilul diferă de dataset. Prima versiune a dat 0/5 pe Normal și 0/12 pe MTCaptcha. Versiunea nouă citește corect imaginea originală (**W9H5K**), dar pe crop-ul din screenshot greșește (**WI5K**).
+- Rezultate pe dataset, reale: **97,2% potrivire exactă, CER 0,005, 47/50** pe exemple, plus curbele.
+
+### Modele gata antrenate (open-weights, locale)
+
+| Model | Rol |
+|---|---|
+| Qwen2.5-VL-3B | cel mai folosit: navigare 8/8, găsirea butoanelor, OCR pe Normal și MTCaptcha, citirea instrucțiunilor |
+| CLIP ViT-L/14 | Rotate (alege unghiul) și grilele reCAPTCHA v2 cu obiecte care nu sunt în COCO |
+| YOLO11x-seg | grilele reCAPTCHA v2 cu obiecte COCO (mașini, biciclete, stop sign) |
+| qwen3-4b-instruct | răspunde la Text Captcha și, în `run_2captcha` cu `ORCH=llm`, alege uneltele |
+| OpenCV | Click captcha (potrivire iconițe), discul la Rotate, preprocesare |
+| Playwright | toate acțiunile: screenshot, click, scris |
+
+### Încă un adevăr
+
+Agentul universal (`solve`) **nu e condus de LLM**: bucla lui e cod determinist (`detect → familie → solver → verificare`). LLM-ul care alege uneltele e în `run_2captcha` cu `ORCH=llm`.
+
+### Cum se prezintă onest
+
+„Am antrenat trei modele. YOLO e pe drumul principal și decide tipul. Clasificatorul și OCR-ul sunt integrate și au rezultate foarte bune pe dataset, dar pe 2captcha stilul imaginilor diferă, așa că acolo munca o face Qwen-VL zero-shot. Valoarea lor e pe puzzle-urile de tip dataset.”
+
+Rezultatele pe dataset pot fi raportate fără probleme: sunt măsurate, iar criteriile de punctaj cer antrenare și curbe, pe care le avem pentru toate trei.

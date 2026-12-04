@@ -37,7 +37,7 @@ presentation/
 2. **Verificare** — cursorul apasă „I'm not a robot”
 3. **Arhitectură** — pinned; straturile se aprind pe scroll
 4. **Pipeline** — o încercare, pas cu pas
-5. **Percepție** — YOLO, EfficientNet, CRNN; metrice și limite
+5. **Modele** — ce am antrenat: YOLO live, EfficientNet + CRNN pe dataset
 6. **OCR** — gap-ul de domeniu, date sintetice, TTA; curbele
 7. **Grounding & solvers** — Qwen2.5-VL + matricea celor 8 tipuri
 8. **Rezultate** — metrice, tabel de pass, încercare verificată
