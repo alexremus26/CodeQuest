@@ -546,6 +546,8 @@ def main(argv: list[str] | None = None) -> None:
         "train_samples": len(train_samples),
         "val_samples": len(val_samples),
         "test_samples": len(test_samples),
+        "batch_size": args.batch_size,
+        "lr": args.lr,
         "device": device.type,
         "ctc_device": ctc_device.type,
     }
@@ -582,7 +584,11 @@ def main(argv: list[str] | None = None) -> None:
     try:
         from training.plots import plot_ocr_curves
 
-        plot_ocr_curves(log_path, runs_dir / "plots" / "ocr_curves.png")
+        plot_ocr_curves(
+            log_path,
+            runs_dir / "plots" / "ocr_curves.png",
+            out_dir / "ocr_meta.json",
+        )
     except Exception as error:  # plotting must never lose the trained model
         print(f"Could not draw the curves: {error}")
 
