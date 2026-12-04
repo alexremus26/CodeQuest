@@ -7,3 +7,11 @@ weights/
 runs/
 training/data/manifest.csv
 TASKS.md
+
+# Local secrets and transfer archives
+.env
+.env.*
+*.tar
+*.tar.gz
+code*.tar.gz
+outputs.tar.gz
