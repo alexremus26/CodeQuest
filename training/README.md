@@ -53,6 +53,46 @@ python -m training.data.split \
   `image, class_key, label_json, instruction, source, meta_json, split`.
 - Split-ul e stratificat: fiecare clasă e împărțită separat 80/10/10.
 
+### Split fără leakage (recomandat pentru cifre honeste)
+
+Dataset-ul are imagini identice în foldere diferite (mai ales la
+`rotation_block`, `full_image_grid_selection`, `jigsaw_swap_selection`).
+Un split random le poate pune și în train și în test.
+
+Rulează cu `--dedupe`:
+
+```bash
+python -m training.data.split \
+    --root dataset/dataset \
+    --out training/data/manifest_dedup.csv \
+    --cap 3000 \
+    --dedupe
+```
+
+`--dedupe` grupează imaginile byte-identice și trimite tot grupul într-un
+singur split. Split-ul rămâne 80/10/10 la nivel de imagine, dar nu mai există
+aceeași imagine în train și test.
+
+Verifică rezultatul:
+
+```bash
+python - <<'PY'
+import csv
+from collections import defaultdict
+from training.data.split import _file_hash
+
+rows = list(csv.DictReader(open("training/data/manifest_dedup.csv")))
+by_hash = defaultdict(set)
+for row in rows:
+    if row["image"]:
+        by_hash[_file_hash(row["image"])].add(row["split"])
+
+print("hash-uri în mai multe split-uri:", sum(1 for s in by_hash.values() if len(s) > 1))
+PY
+```
+
+Trebuie să afișeze `0`.
+
 ### 3. Antrenează clasificatorul
 
 ```bash
