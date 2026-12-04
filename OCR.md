@@ -205,6 +205,10 @@ Ce am adăugat:
 Rezultat: **`W9H5K` citit corect**, 97.37% pe rândurile reale held-out și
 95.3% TTA pe split-ul clasic. Pe Arial Black curat are 100%.
 
+Curbe pe etape: `docs/ocr_real_learning_curves.png` (pierdere, exact-match, CER;
+separatoare între fine-tune-uri). Fiecare etapă are propriul split de validare,
+deci graficul arată progresul adaptării, nu un singur run.
+
 Comenzi (pe GPU):
 
 ```bash
@@ -364,8 +368,9 @@ runs/plots/ocr_curves.png       # loss / exact-match / CER
   hardcodare, interzisă de regulament).
 - **Integrarea în solveri** (`solvers/normal.py`, `solvers/mtcaptcha.py`) nu e
   făcută — `perception/ocr.py` e interfața gata de folosit.
-- **Curbe de învățare**: `docs/ocr_learning_curves.png` (versiunea pentru
-  prezentare) și `runs/plots/ocr_curves.png` (regenerată la fiecare antrenare).
+- **Curbe de învățare**: `docs/ocr_learning_curves.png` (modelul clasic),
+  `docs/ocr_real_learning_curves.png` (adaptarea pe domeniul real, pe etape) și
+  `runs/plots/` (regenerate la fiecare antrenare).
 - Modelul poate fi îmbunătățit cu un backbone pretrained, dar pentru 8 GB și
   timpul disponibil, CRNN-ul antrenat de la zero e alegerea corectă.
 

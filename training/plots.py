@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 from pathlib import Path
 
 
@@ -219,6 +220,145 @@ def plot_ocr_curves(
     figure.savefig(out_path, dpi=200, bbox_inches="tight")
     plt.close(figure)
     print(f"Saved OCR curves: {out_path}")
+
+
+_STAGE_LINE = re.compile(
+    r"^epoch (\d+)/\d+\s+train loss ([\d.]+) em ([\d.]+)\s+"
+    r"val loss ([\d.]+) em ([\d.]+) cer ([\d.]+)"
+)
+
+
+def _parse_stage_log(path: str | Path) -> list[tuple[float, float, float, float, float]]:
+    """Parse ``epoch ... train loss ... val ...`` lines from a training log."""
+    rows = []
+    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        match = _STAGE_LINE.match(line.strip())
+        if match:
+            rows.append(tuple(float(value) for value in match.groups()[1:]))
+    return rows
+
+
+def plot_ocr_stages(
+    stages: list[tuple[str, str | Path]],
+    out_path: str | Path,
+) -> None:
+    """Learning curves across successive fine-tuning stages.
+
+    Each stage is a separate training run with its own validation mix, so the
+    x axis is cumulative epochs and the stage boundaries are marked. The chart
+    tells the adaptation story (dataset -> real style), not a single run.
+    """
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+    from matplotlib.ticker import PercentFormatter
+
+    records: list[tuple[float, float, float, float, float]] = []
+    spans: list[tuple[str, int, int]] = []
+    for name, path in stages:
+        rows = _parse_stage_log(path)
+        if not rows:
+            continue
+        start = len(records) + 1
+        records.extend(rows)
+        spans.append((name, start, len(records)))
+
+    if not records:
+        raise SystemExit("No epoch lines found in the stage logs.")
+
+    epochs = list(range(1, len(records) + 1))
+    train_loss = [row[0] for row in records]
+    train_em = [row[1] for row in records]
+    val_loss = [row[2] for row in records]
+    val_em = [row[3] for row in records]
+    val_cer = [row[4] for row in records]
+
+    colors = ["#DBEAFE", "#FEF3C7", "#DCFCE7", "#FCE7F3", "#E0E7FF", "#FEE2E2"]
+    plt.rcParams.update(
+        {
+            "font.size": 10,
+            "axes.titlesize": 11,
+            "axes.titleweight": "bold",
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+            "axes.grid": True,
+            "grid.alpha": 0.25,
+        }
+    )
+
+    figure, axes = plt.subplots(1, 3, figsize=(16, 5))
+    patches = []
+    for index, (name, start, end) in enumerate(spans):
+        color = colors[index % len(colors)]
+        for axis in axes:
+            axis.axvspan(start - 0.5, end + 0.5, color=color, alpha=0.35, lw=0)
+        patches.append(Patch(facecolor=color, alpha=0.65, label=name))
+
+    axes[0].plot(epochs, train_loss, color="#2563EB", marker="o", ms=4, label="antrenare")
+    axes[0].plot(epochs, val_loss, color="#EA580C", marker="o", ms=4, label="validare")
+    axes[0].set_title("Pierdere CTC")
+    axes[0].set_ylabel("pierdere")
+    axes[0].legend(frameon=False)
+
+    axes[1].plot(epochs, train_em, color="#2563EB", marker="o", ms=4, label="antrenare")
+    axes[1].plot(epochs, val_em, color="#EA580C", marker="o", ms=4, label="validare")
+    axes[1].set_title("Potrivire exactă")
+    axes[1].set_ylabel("CAPTCHA-uri citite perfect")
+    axes[1].set_ylim(0.7, 1.02)
+    axes[1].yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+    axes[1].legend(frameon=False, loc="lower right")
+
+    axes[2].plot(epochs, val_cer, color="#059669", marker="s", ms=4, label="validare")
+    axes[2].set_title("CER (validare)")
+    axes[2].set_ylabel("CER")
+    axes[2].set_ylim(0, 0.02)
+    axes[2].yaxis.set_major_formatter(PercentFormatter(1.0, decimals=1))
+    axes[2].legend(frameon=False)
+
+    for axis in axes:
+        axis.set_xlabel("epocă (cumulativ)")
+        for _, start, _ in spans[1:]:
+            axis.axvline(start - 0.5, color="#6B7280", linestyle="--", linewidth=1, alpha=0.7)
+
+    figure.suptitle(
+        "OCR — adaptarea pe domeniul real, pe etape",
+        fontsize=15,
+        fontweight="bold",
+        y=0.99,
+    )
+    figure.text(
+        0.5,
+        0.925,
+        "fiecare etapă are propriul split de validare (real + sintetic diferit)",
+        ha="center",
+        fontsize=10,
+        color="#4B5563",
+    )
+    figure.legend(
+        handles=patches,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0.875),
+        ncol=len(patches),
+        frameon=False,
+        fontsize=9,
+    )
+    figure.text(
+        0.5,
+        0.01,
+        "Final: 2captcha W9H5K corect · real held-out 97.37% · dataset TTA 95.3%",
+        ha="center",
+        fontsize=10,
+        color="#111827",
+    )
+
+    figure.tight_layout(rect=(0, 0.04, 1, 0.81))
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(out_path, dpi=200, bbox_inches="tight")
+    plt.close(figure)
+    print(f"Saved staged OCR curves: {out_path}")
 
 
 def plot_confusion(
