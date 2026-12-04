@@ -1,0 +1,14 @@
+# Runtime deps for the perception layer (classifier inference).
+# Install this on the machine that runs the agent, not only on the training box.
+#
+#   pip install -r requirements-perception.txt
+
+torch>=2.3
+torchvision>=0.18
+numpy>=1.26
+pillow>=10.0
+
+# Optional: only if you use the YOLO detector / deskew / OCR.
+# ultralytics>=8.2
+# opencv-python>=4.9
+# transformers>=4.40

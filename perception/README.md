@@ -81,3 +81,48 @@ weights/trocr/             # după OCR
 Clasificatorul întoarce 18 clase de dataset. `to_captcha_type()` le traduce
 în `CaptchaType` din `core/types.py`. Maparea e **provizorie** și se confirmă
 cu A și B înainte de integrarea finală.
+
+## Integrare cu orchestratorul
+
+Dacă ai deja un `Detection` cu bbox:
+
+```python
+from perception.integration import classify_browser
+
+result = classify_browser(self.browser, det)
+if result:
+    print(result["class_key"], result["confidence"], result["captcha_type"])
+```
+
+Sau, dacă ai deja screenshot-ul:
+
+```python
+from perception.integration import classify_detection
+
+result = classify_detection(screenshot, det, margin=0.02)
+```
+
+`result["class_key"]` îți spune subtipul (ex. `grid_3x3_selection`), iar
+`result["captcha_type"]` îl traduce în `CaptchaType`.
+
+## Checklist pentru prietenul cu orchestratorul
+
+1. `git pull` (pentru `perception/` și `scripts/check_classifier.py`)
+2. pune `outputs.tar.gz` în rădăcina repo-ului și rulează:
+   ```bash
+   tar -xzf outputs.tar.gz
+   ```
+   → apare `weights/classifier.pt`
+3. instalează dependențele:
+   ```bash
+   pip install -r requirements-perception.txt
+   ```
+4. verifică:
+   ```bash
+   python scripts/check_classifier.py
+   ```
+5. în solver/orchestrator:
+   ```python
+   from perception.integration import classify_browser
+   result = classify_browser(self.browser, det)
+   ```
