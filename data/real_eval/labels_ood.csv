@@ -1,0 +1,7 @@
+image,class_key,notes,source
+normal_2captcha_w9h5k.jpg,unknown,"2captcha public Normal demo crop; text W9H5K; OOD under documented semantics; TEST ONLY, never training","https://2captcha.com/demo/normal"
+unknown_2captcha_click_example.jpg,unknown,"2captcha public Click Captcha example; OOD negative; TEST ONLY, never training","https://2captcha.com/demo/clickcaptcha"
+public_cloudflare_turnstile_widget.png,unknown,"2captcha public Cloudflare Turnstile widget crop; OOD negative; TEST ONLY, never training","https://2captcha.com/demo/cloudflare-turnstile"
+public_geetest_widget.png,unknown,"2captcha public GeeTest widget crop; OOD negative; TEST ONLY, never training","https://2captcha.com/demo/geetest"
+public_mtcaptcha_widget.png,unknown,"2captcha public MTCaptcha widget crop; OOD negative; TEST ONLY, never training","https://2captcha.com/demo/mtcaptcha"
+public_recaptcha_v2_widget.png,unknown,"2captcha public reCAPTCHA v2 widget crop; OOD negative; TEST ONLY, never training","https://2captcha.com/demo/recaptcha-v2"

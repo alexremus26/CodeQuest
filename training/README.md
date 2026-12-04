@@ -101,12 +101,27 @@ python -m training.train_classifier \
     --epochs1 3 --epochs2 8
 ```
 
+`manifest.csv` rămâne acceptat implicit pentru compatibilitate: verificarea
+completă de leakage este opt-in. Pentru un run strict, folosește manifestul
+deduplicat și activează verificarea:
+
+```bash
+python -m training.train_classifier \
+    --manifest training/data/manifest_dedup.csv \
+    --check-leakage \
+    --epochs1 3 --epochs2 8
+```
+
+Fără `--other-dir`, antrenarea adaugă automat `other` synthetic; folosește
+`--no-other` dacă vrei modelul vechi cu 18 clase. Detalii despre calibrarea
+`unknown` și `other` sunt în `--help` și în docstring-ul modulului.
+
 Produce:
 
 ```text
-weights/classifier.pt          # modelul
+weights/classifier.pt          # checkpoint: state_dict + class_map + metadata
 weights/class_map.json         # numele claselor, în ordinea output-ului
-weights/model_meta.json        # accuracy + macro-F1
+weights/model_meta.json        # input size, clase, accuracy, prag unknown
 runs/classifier_log.csv        # o linie per epocă
 runs/confusion_matrix.npy
 runs/test_metrics.json
