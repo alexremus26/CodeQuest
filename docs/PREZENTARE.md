@@ -144,7 +144,7 @@ Măsurat, câte 5 încercări pe tip:
 
 ## Slide 12 — Robustețe: site-ul organizatorilor (neal.fun „I'm Not a Robot”)
 - Agentul universal pornește cu o comandă: `python -m scripts.solve <url>`.
-- Validat pe 2captcha fără nicio logică specifică site-ului: a recunoscut familia și a trecut **5 din 6** tipuri testate (Normal, reCAPTCHA v3, Turnstile, Rotate, Click ✓; MTCaptcha ratat o dată, din cauza OCR).
+- Validat pe 2captcha fără nicio logică specifică site-ului: a recunoscut familia și a trecut **5 din 7** tipuri dintr-o singură încercare (Normal, reCAPTCHA v3, Turnstile, Rotate, Click ✓). MTCaptcha a ratat (eroare OCR), iar Text Captcha a picat pentru că e o *întrebare* („ce zi e azi?”), nu text deformat — agentul universal nu are încă o familie „întrebare-răspuns”; comanda dedicată `run_2captcha` o rezolvă 5/5.
 - Nivelurile văzute se mapează pe familiile noastre:
   1. Checkbox → căsuță
   2. Stop Signs → grilă (YOLO găsește stop sign cu **0.97**)
