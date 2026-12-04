@@ -1,2 +1,6 @@
-dataset/dataset
+dataset/
 .DS_Store
+weights/
+runs/
+.venv/
+__pycache__/
