@@ -1,7 +1,7 @@
 # CodeQuest — prezentare ca site (scrollytelling)
 
-Prezentare tehnică single-page pentru Code Quest 2026. Nouă „acte”
-(cât nouă slide-uri), cu animații legate de scroll, diagrame și metrici reale.
+Prezentare tehnică single-page pentru Code Quest 2026. Opt „acte”
+(cât opt slide-uri), cu animații legate de scroll, diagrame și metrici reale.
 Fără build step, fără framework: HTML + CSS + GSAP.
 
 ## Pornire
@@ -20,28 +20,27 @@ vendorit local în `assets/vendor/`, deci animațiile merg și offline. Fonturil
 
 ```text
 presentation/
-├── index.html              # cele 9 secțiuni
+├── index.html              # cele 8 secțiuni
 ├── assets/
 │   ├── style.css           # tokens, layout, responsive, print, reduced-motion
-│   ├── app.js              # GSAP ScrollTrigger, counters, pinned architecture
+│   ├── app.js              # GSAP ScrollTrigger, counters, reveals
 │   ├── ocr-curves.png      # curbele OCR pe etape
-│   ├── architecture.html   # diagrama completă a echipei (link)
+│   ├── architecture.html   # diagrama tehnică detaliată (arhivată)
 │   ├── favicon.svg
 │   └── vendor/             # gsap.min.js + ScrollTrigger.min.js
 └── README.md
 ```
 
-## Cele 9 acte
+## Cele 8 acte
 
 1. **Hero** — specimen CAPTCHA citit live de OCR-ul nostru
 2. **Verificare** — cursorul apasă „I'm not a robot”
-3. **Arhitectură** — pinned; straturile se aprind pe scroll
-4. **Pipeline** — o încercare, pas cu pas
-5. **Modele** — ce am antrenat: YOLO live, EfficientNet + CRNN pe dataset
-6. **OCR** — gap-ul de domeniu, date sintetice, TTA; curbele
-7. **Grounding & solvers** — Qwen2.5-VL + matricea celor 8 tipuri
-8. **Rezultate** — metrice, tabel de pass, încercare verificată
-9. **Build** — etapele de dezvoltare, constrângeri, unelte
+3. **Arhitectură** — un singur drum în patru pași: poză → vedere → solver → verificare
+4. **Modele** — ce am antrenat: YOLO live, EfficientNet + CRNN pe dataset
+5. **OCR** — dataset vs 2captcha: CRNN pe dataset, Qwen-VL pe 2captcha; curbele
+6. **Grounding & solvers** — Qwen2.5-VL + matricea celor 8 tipuri
+7. **Rezultate** — metrice, tabel de pass, încercare verificată
+8. **Build** — etapele de dezvoltare
 
 ## Ce trebuie completat înainte de predare
 
@@ -55,7 +54,7 @@ presentation/
 - **Tipografie:** Clash Display (titluri), Satoshi (text), mono pentru date.
 - **Ideea:** pagina se comportă ca un scanner; hero-ul citește un specimen, iar
   secțiunile se dezvăluie prin wipe-uri, nu prin fade-up generic.
-- ScrollTrigger: pinned architecture, pipeline line draw, counters, rail activ;
+- ScrollTrigger: reveal-uri pe pași, counters, rail activ;
   titlurile de secțiune se deschid cu scroll (scrub), nu cu un reveal brusc.
 - Două momente ludice: cursorul care bifează „I'm not a robot” în Verificare
   (cu buton „Reia animația”) și ștampila PASS care aterizează pe cardul de

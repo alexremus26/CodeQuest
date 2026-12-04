@@ -250,9 +250,9 @@
   revealBatch(".solver", { x: -12, opacity: 0, duration: 0.55 });
   revealBatch(".timeline li", { x: -12, opacity: 0, duration: 0.55 });
   revealBatch(".bench tbody tr", { opacity: 0, duration: 0.5 });
-  revealBatch(".ocr__metrics > div", { y: 14, opacity: 0, duration: 0.55 });
+  revealBatch(".compare__side", { y: 14, opacity: 0, duration: 0.55 });
 
-  gsap.utils.toArray(".note, .qwen, .ocr__gap, .ocr__fix, .build__facts").forEach((el) => {
+  gsap.utils.toArray(".qwen").forEach((el) => {
     gsap.from(el, {
       y: 18,
       opacity: 0,
@@ -277,52 +277,10 @@
     );
   });
 
-  /* ---------- pipeline line draw ---------- */
+  /* ---------- architecture flow ---------- */
 
-  const pipePath = document.querySelector(".pipe__line path");
-  if (pipePath) {
-    const length = pipePath.getTotalLength();
-    gsap.set(pipePath, {
-      strokeDasharray: length,
-      strokeDashoffset: length,
-    });
-    gsap.to(pipePath, {
-      strokeDashoffset: 0,
-      ease: "none",
-      scrollTrigger: {
-        trigger: ".pipe",
-        start: "top 70%",
-        end: "bottom 58%",
-        scrub: true,
-      },
-    });
-  }
-
-  /* ---------- pinned architecture ---------- */
-
-  const steps = gsap.utils.toArray(".arch__steps li");
-  const layers = gsap.utils.toArray(".arch__stack .layer");
-
-  const setActiveLayer = (index) => {
-    steps.forEach((el, i) => el.classList.toggle("is-live", i === index));
-    layers.forEach((el, i) => el.classList.toggle("is-live", i === index));
-  };
-
-  const mm = gsap.matchMedia();
-  mm.add("(min-width: 981px)", () => {
-    const trigger = ScrollTrigger.create({
-      trigger: ".arch__pin",
-      start: "top top",
-      end: "+=175%",
-      pin: true,
-      scrub: true,
-      onUpdate: (self) => {
-        const index = Math.min(steps.length - 1, Math.floor(self.progress * steps.length));
-        setActiveLayer(index);
-      },
-    });
-    return () => trigger.kill();
-  });
+  revealBatch(".flow li", { y: 18, opacity: 0, duration: 0.7 });
+  revealBatch(".part", { y: 14, opacity: 0, duration: 0.6 });
 
   /* ---------- rail + progress ---------- */
 
