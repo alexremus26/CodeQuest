@@ -83,10 +83,8 @@ class YoloDetector:
         if self._model is None:
             self._load()
 
-        import numpy as np
-
         results = self._model.predict(
-            source=np.asarray(img.convert("RGB")),
+            source=img.convert("RGB"),  # PIL = RGB; un array numpy e tratat ca BGR → culori inversate
             conf=self.conf,
             iou=self.iou,
             imgsz=self.imgsz,
