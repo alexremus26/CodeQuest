@@ -1,0 +1,222 @@
+<title>CAPTCHA Agent — Toolkit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Concept: pagina „vorbește CAPTCHA” — căsuța bifată sus, familiile ca grilă de provocare.
+   Restul liniștit: aliniat stânga, o singură diagramă, liste simple. */
+:root{
+  --paper:#F1F4F0; --sheet:#FFFFFF; --ink:#1A2420; --soft:#5E6B64; --rule:#D3DBD5;
+  --tick:#2E7D4F; --tick-wash:#E1F0E6; --select:#2C5BD6; --select-wash:#E3EAFB; --noise:#C8452E;
+  --head:"Bricolage Grotesque", "Avenir Next", sans-serif;
+  --text:"Atkinson Hyperlegible", "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --paper:#121815;--sheet:#1A221E;--ink:#E6ECE8;--soft:#98A69E;--rule:#2F3A34;
+  --tick:#5CC08A;--tick-wash:#183326;--select:#7D9CF0;--select-wash:#1C2645;--noise:#E3755F;color-scheme:dark}}
+:root[data-theme=dark]{
+  --paper:#121815;--sheet:#1A221E;--ink:#E6ECE8;--soft:#98A69E;--rule:#2F3A34;
+  --tick:#5CC08A;--tick-wash:#183326;--select:#7D9CF0;--select-wash:#1C2645;--noise:#E3755F;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:400 1.0625rem/1.6 var(--text);
+  padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+main{max-width:1040px;margin:0 auto;padding-block:48px 72px;display:grid;gap:64px}
+h1,h2,h3{font-family:var(--head);text-wrap:balance;margin:0}
+h1{font-size:clamp(2.1rem,5.4vw,3.6rem);font-weight:800;line-height:1.02;letter-spacing:-.02em;max-width:16ch}
+h2{font-size:clamp(1.45rem,2.6vw,1.9rem);font-weight:700;letter-spacing:-.01em}
+p{margin:0;max-width:64ch}
+.soft{color:var(--soft)}
+
+/* hero: căsuța */
+.hero{display:grid;grid-template-columns:auto 1fr;gap:28px 40px;align-items:center}
+@media (max-width:720px){.hero{grid-template-columns:1fr}}
+.box{display:flex;align-items:center;gap:16px;background:var(--sheet);border:1px solid var(--rule);
+  border-radius:4px;padding:18px 22px 18px 18px;box-shadow:0 1px 0 var(--rule);min-width:270px}
+.check{width:34px;height:34px;border:2px solid var(--soft);border-radius:3px;display:grid;place-items:center;flex:none;transition:border-color .3s}
+.check svg{width:26px;height:26px}
+.check path{fill:none;stroke:var(--tick);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30;stroke-dashoffset:0}
+.box span{font-size:1.05rem}
+.box small{display:block;color:var(--tick);font-size:.82rem;margin-top:2px}
+@media (prefers-reduced-motion:no-preference){
+  .check path{animation:draw .7s .5s cubic-bezier(.6,.1,.3,1) backwards}
+  .check{animation:ring .5s .45s backwards}
+}
+@keyframes draw{from{stroke-dashoffset:30}}
+@keyframes ring{from{border-color:var(--soft)}}
+.lede{display:grid;gap:14px}
+
+/* diagrama */
+.flow{background:var(--sheet);border:1px solid var(--rule);border-radius:6px;padding:20px;overflow-x:auto}
+.flow svg{display:block;width:100%;min-width:760px;height:auto;color:var(--ink)}
+.cap{margin-top:12px;color:var(--soft);font-size:.92rem}
+section{display:grid;gap:18px}
+
+/* grila de familii, ca o provocare */
+.challenge{background:var(--sheet);border:1px solid var(--rule);border-radius:4px;padding:8px;max-width:820px}
+.chead{background:var(--select);color:#fff;padding:16px 18px 18px;border-radius:2px}
+.chead p{font-size:.95rem;opacity:.92}
+.chead strong{display:block;font-family:var(--head);font-size:1.55rem;font-weight:700;margin-top:2px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+@media (max-width:640px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{position:relative;background:var(--select-wash);padding:16px 14px 14px;min-height:150px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.tile h3{font-size:1.15rem;font-weight:700}
+.tile .ex{color:var(--soft);font-size:.88rem;line-height:1.4}
+.tile .uses{margin-top:auto;font-size:.88rem}
+.tile .uses b{color:var(--select)}
+.tile .uses b.ours{color:var(--tick)}
+.tile::before{content:"";position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:50%;
+  background:var(--select) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.2 3L15 6.5' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
+
+/* modele */
+.models{display:grid;grid-template-columns:1fr 1fr;gap:36px}
+@media (max-width:760px){.models{grid-template-columns:1fr}}
+.models h3{font-size:1.15rem;font-weight:700;padding-bottom:10px;border-bottom:3px solid var(--ink);display:flex;align-items:center;gap:10px}
+.models h3 .dot{width:12px;height:12px;border-radius:50%;flex:none}
+.ours-h .dot{background:var(--tick)} .loc-h .dot{background:var(--select)}
+.models ul{list-style:none;margin:0;padding:0}
+.models li{padding:13px 0;border-bottom:1px solid var(--rule);display:grid;gap:2px}
+.models li b{font-family:var(--head);font-weight:700;font-size:1.05rem}
+.models li span{color:var(--soft);font-size:.95rem}
+.models li em{font-style:normal;color:var(--tick);font-weight:700}
+
+.run{background:var(--ink);color:var(--paper);border-radius:6px;padding:22px 24px;display:grid;gap:8px}
+.run code{font:700 1.05rem/1.4 var(--text);background:none;color:var(--paper);word-break:break-word}
+.run p{color:color-mix(in srgb,var(--paper) 75%,transparent)}
+</style>
+
+<main>
+  <header class="hero">
+    <div class="box" aria-label="Căsuță bifată: Nu sunt robot">
+      <div class="check"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M5 13.5l5 5L21 7"/></svg></div>
+      <div><span>Nu sunt robot</span><small>Verificat</small></div>
+    </div>
+    <div class="lede">
+      <h1>Agentul nostru bifează căsuța. Iată cum.</h1>
+      <p class="soft">Un singur ciclu, pe orice site: se uită la pagină, recunoaște tipul de provocare, o rezolvă cu modelul potrivit și verifică dacă a trecut. Totul rulează local, cu modele open-weights.</p>
+    </div>
+  </header>
+
+  <section aria-labelledby="h-run">
+    <h2 id="h-run">Un run, pas cu pas</h2>
+    <div class="flow">
+      <svg viewBox="0 0 1000 400" role="img" aria-label="Ciclul agentului în cinci pași: vede pagina cu Playwright; recunoaște tipul cu Qwen2.5-VL, YOLO11n și EfficientNet; rezolvă cu modelul familiei; acționează cu Playwright; verifică. Dacă mai e o provocare, reia de la pasul doi; altfel a trecut.">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+          <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2E7D4F"/></marker>
+        </defs>
+        <style>
+          .st{fill:var(--sheet);stroke:var(--rule);stroke-width:1.5}
+          .key{fill:var(--select-wash);stroke:var(--select);stroke-width:2}
+          .n{font:800 30px var(--head);fill:var(--select)}
+          .v{font:700 19px var(--head);fill:currentColor}
+          .d{font:400 13px var(--text);fill:var(--soft)}
+          .m{font:700 13px var(--text);fill:var(--select)}
+          .mo{font:700 13px var(--text);fill:var(--tick)}
+          .w{stroke:currentColor;stroke-width:1.8;fill:none;opacity:.55}
+          .lp{stroke:var(--tick);stroke-width:2;fill:none;stroke-dasharray:6 5}
+          .lt{font:700 13px var(--text);fill:var(--tick)}
+        </style>
+
+        <!-- 1 vede -->
+        <rect x="14" y="40" width="176" height="200" rx="6" class="st"/>
+        <text x="32" y="80" class="n">1</text>
+        <text x="32" y="110" class="v">Vede pagina</text>
+        <text x="32" y="134" class="d">face un screenshot,</text>
+        <text x="32" y="152" class="d">ca un om care se uită</text>
+        <text x="32" y="216" class="m">Playwright</text>
+
+        <!-- 2 recunoaște -->
+        <rect x="214" y="40" width="176" height="200" rx="6" class="key"/>
+        <text x="232" y="80" class="n">2</text>
+        <text x="232" y="110" class="v">Recunoaște</text>
+        <text x="232" y="134" class="d">ce fel de provocare e</text>
+        <text x="232" y="176" class="m">Qwen2.5-VL</text>
+        <text x="232" y="196" class="mo">YOLO11n</text>
+        <text x="232" y="216" class="mo">EfficientNet-B0</text>
+
+        <!-- 3 rezolvă -->
+        <rect x="414" y="40" width="176" height="200" rx="6" class="st"/>
+        <text x="432" y="80" class="n">3</text>
+        <text x="432" y="110" class="v">Rezolvă</text>
+        <text x="432" y="134" class="d">cu modelul familiei</text>
+        <text x="432" y="152" class="d">de provocare</text>
+        <text x="432" y="216" class="d">vezi grila de mai jos</text>
+
+        <!-- 4 acționează -->
+        <rect x="614" y="40" width="176" height="200" rx="6" class="st"/>
+        <text x="632" y="80" class="n">4</text>
+        <text x="632" y="110" class="v">Acționează</text>
+        <text x="632" y="134" class="d">click, scris, tras,</text>
+        <text x="632" y="152" class="d">doar pe coordonate</text>
+        <text x="632" y="216" class="m">Playwright</text>
+
+        <!-- 5 verifică -->
+        <rect x="814" y="40" width="176" height="200" rx="6" class="key"/>
+        <text x="832" y="80" class="n">5</text>
+        <text x="832" y="110" class="v">Verifică</text>
+        <text x="832" y="134" class="d">pagina confirmă sau</text>
+        <text x="832" y="152" class="d">s-a schimbat</text>
+        <text x="832" y="216" class="d">fără model, doar logică</text>
+
+        <!-- săgeți între pași -->
+        <line x1="190" y1="140" x2="212" y2="140" class="w" marker-end="url(#a)"/>
+        <line x1="390" y1="140" x2="412" y2="140" class="w" marker-end="url(#a)"/>
+        <line x1="590" y1="140" x2="612" y2="140" class="w" marker-end="url(#a)"/>
+        <line x1="790" y1="140" x2="812" y2="140" class="w" marker-end="url(#a)"/>
+
+        <!-- bucla: mai e o provocare -->
+        <path d="M860 240 C 860 330, 302 330, 302 244" class="lp" marker-end="url(#g)"/>
+        <text x="582" y="322" text-anchor="middle" class="lt">mai e o provocare? reia de la pasul 2</text>
+
+        <!-- ieșire -->
+        <line x1="952" y1="240" x2="952" y2="350" class="w" marker-end="url(#a)"/>
+        <text x="952" y="376" text-anchor="middle" class="lt">altfel: a trecut ✓</text>
+      </svg>
+      <p class="cap">Verde = modele antrenate de echipa noastră. Pasul 2 alege familia; pasul 3 cheamă solverul ei. Decizia o poate lua LLM-ul local qwen3-4b sau un orchestrator fix în cod, ca plasă de siguranță.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-fam">
+    <h2 id="h-fam">Cele șase familii de provocări</h2>
+    <p class="soft">Nu scriem un solver pentru fiecare site. Scriem unul pentru fiecare fel de provocare, iar el merge oriunde apare.</p>
+    <div class="challenge">
+      <div class="chead"><p>Selectează toate provocările pe care</p><strong>agentul le rezolvă</strong></div>
+      <div class="tiles">
+        <div class="tile"><h3>Text deformat</h3><p class="ex">2captcha Normal, MTCaptcha, neal Wiggles</p><p class="uses">Citește cu <b class="ours">CRNN</b> și <b>Qwen-VL</b>, apoi scrie</p></div>
+        <div class="tile"><h3>Grilă de imagini</h3><p class="ex">„Selectează toate cu…” stop sign, legume, mașini</p><p class="uses">Alege pătratele cu <b>YOLO-seg</b> și <b>CLIP</b></p></div>
+        <div class="tile"><h3>Căsuță</h3><p class="ex">„Nu sunt robot”, Cloudflare Turnstile</p><p class="uses">Găsește căsuța cu <b>Qwen-VL</b>, apoi click</p></div>
+        <div class="tile"><h3>Rotire</h3><p class="ex">Rotate captcha, neal Rotation</p><p class="uses">Alege unghiul drept cu <b>CLIP</b></p></div>
+        <div class="tile"><h3>Click în ordine</h3><p class="ex">Click captcha: iconițe în ordinea cerută</p><p class="uses">Potrivește iconițele cu <b>OpenCV</b></p></div>
+        <div class="tile"><h3>Fără provocare</h3><p class="ex">reCAPTCHA v3, scor invizibil</p><p class="uses">Apasă butonul, scorul vine din comportament</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-mod">
+    <h2 id="h-mod">Modelele</h2>
+    <div class="models">
+      <div>
+        <h3 class="ours-h"><span class="dot"></span>Antrenate de noi</h3>
+        <ul>
+          <li><b>YOLO11n</b><span>Găsește widget-ul pe pagină și spune ce tip e, din 8. <em>mAP 1.0</em></span></li>
+          <li><b>EfficientNet-B0</b><span>Recunoaște tipul de puzzle din interior, din 18 plus „altceva”.</span></li>
+          <li><b>CRNN + CTC</b><span>Citește textul deformat. <em>97% exact pe test</em></span></li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="loc-h"><span class="dot"></span>Open-weights, rulate local</h3>
+        <ul>
+          <li><b>Qwen2.5-VL-3B</b><span>Vede pagina: unde e un buton, ce scrie într-o instrucțiune.</span></li>
+          <li><b>CLIP ViT-L/14</b><span>Spune ce e într-o imagine fără antrenare: legume, unghiul drept.</span></li>
+          <li><b>YOLO11x-seg</b><span>Decupează obiecte cunoscute în grile: stop sign, mașini.</span></li>
+          <li><b>qwen3-4b-instruct</b><span>Răspunde la întrebări text și alege pasul următor.</span></li>
+          <li><b>OpenCV</b><span>Curăță imaginile de zgomot și potrivește iconițe.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="run" aria-label="Comanda de rulare">
+    <code>python -m scripts.solve https://orice-site.com</code>
+    <p>O singură comandă pentru orice site. Dacă site-ul are o poartă anti-bot, o treci tu, apoi agentul continuă.</p>
+  </section>
+</main>

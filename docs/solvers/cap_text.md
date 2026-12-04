@@ -43,13 +43,18 @@ prin `solvers.base.click_label` (grounding, fără DOM).
 - **Normalizare** (`_clean`): litere chirilice vizual identice → latine (Qwen dă uneori „ксър” pentru
   „kCbP”); păstrez doar ASCII alfanumeric, fără spații.
 
-## Rezultate măsurate (2captcha, `.venv/bin/python -m runs.scratch_cap_text.test_cap_text`)
-<!-- completat după rulare -->
-- `/demo/normal`: __/5
-- `/demo/mtcaptcha`: __/5
-
+## Rezultate măsurate (2captcha, `.venv/bin/python -m runs.scratch_cap_text.test_cap_text 5`)
 Verificare REALĂ cu `agent.verifier.advanced()` (semnătura paginii înainte vs. după; pe 2captcha,
 mesajul „captcha is passed successfully”).
+
+- `/demo/normal`: **5/5** (toate „W9H5K” din prima, prin Qwen-p1 + Check)
+- `/demo/mtcaptcha`: **4/5** (3× din prima, 1× din a doua încercare; eșecul: OCR greșit „fSxie”,
+  fără bifă verde)
+- Total: **9/10**
+
+Notă: pagina demo `/demo/normal` servește mereu ACEEAȘI imagine („W9H5K”), deci 5/5 validează fluxul
+pe o singură imagine distinctă. MTCaptcha servește imagini variate la fiecare încărcare → 4/5 e mai
+reprezentativ pentru OCR.
 
 ## Limitări
 - **neal.fun NU e testabil** din cod: poarta Cloudflare o trece omul manual. Logica Wiggles

@@ -1,0 +1,48 @@
+[gpu_lock] alt test folosește GPU-ul, aștept...
+Încarc modelele...
+Modele gata, pornesc browserul.
+
+▶ normal
+    🔧 open_demo_page(Normal Captcha) → opened https://2captcha.com/demo/normal
+    🔧 detect_captcha() → {"type": "normal", "conf": 0.98}
+    🔧 solve_captcha(normal) → {"success": true, "error": null}
+normal         https://2captcha.com/demo/normal                        PASS
+
+▶ text
+    🔧 open_demo_page(Text Captcha) → opened https://2captcha.com/demo/text
+    🔧 detect_captcha() → {"type": "text", "conf": 0.96}
+    🔧 solve_captcha(text) → {"success": true, "error": null}
+text           https://2captcha.com/demo/text                          PASS
+
+▶ rotate
+    🔧 open_demo_page(Rotate captcha) → opened https://2captcha.com/demo/rotatecaptcha
+    🔧 detect_captcha() → {"type": "rotate", "conf": 0.98}
+Loading weights:   0%|          | 0/590 [00:00<?, ?it/s]Loading weights: 100%|██████████| 590/590 [00:00<00:00, 11676.96it/s]
+    🔧 solve_captcha(rotate) → {"success": true, "error": null}
+rotate         https://2captcha.com/demo/rotatecaptcha                 PASS
+
+▶ click
+    🔧 open_demo_page(Click captcha) → opened https://2captcha.com/demo/clickcaptcha
+    🔧 detect_captcha() → {"type": "click", "conf": 0.98}
+    🔧 solve_captcha(click) → {"success": true, "error": null}
+click          https://2captcha.com/demo/clickcaptcha                  PASS
+
+▶ turnstile
+    🔧 open_demo_page(Cloudflare Turnstile) → opened https://2captcha.com/demo/cloudflare-turnstile
+    🔧 detect_captcha() → {"type": "turnstile", "conf": 0.97}
+    🔧 solve_captcha(turnstile) → {"success": true, "error": null}
+turnstile      https://2captcha.com/demo/cloudflare-turnstile          PASS
+
+▶ recaptcha_v3
+    🔧 open_demo_page(reCAPTCHA v3) → opened https://2captcha.com/demo/recaptcha-v3
+    🔧 detect_captcha() → {"type": "recaptcha_v3", "conf": 0.98}
+    🔧 solve_captcha(recaptcha_v3) → {"success": true, "error": null}
+recaptcha_v3   https://2captcha.com/demo/recaptcha-v3                  PASS
+
+▶ mtcaptcha
+    🔧 open_demo_page(MTCaptcha) → opened https://2captcha.com/demo/mtcaptcha
+    🔧 detect_captcha() → {"type": "mtcaptcha", "conf": 0.97}
+    🔧 solve_captcha(mtcaptcha) → {"success": true, "error": null}
+mtcaptcha      https://2captcha.com/demo/mtcaptcha                     PASS
+
+7/7 trecute

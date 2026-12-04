@@ -64,14 +64,26 @@ class CheckboxCapability(Capability):
         self.timeout = timeout
 
     # ---- grounding ----
+    HEADER_FRAC = 0.18  # banda de sus a paginii (titluri/antet) — o casetă de bifat nu stă acolo
+
     def _find_label(self, browser):
-        """Caută eticheta checkbox-ului. Întoarce (BBox, screenshot) sau (None, screenshot)."""
+        """Caută eticheta checkbox-ului. Qwen poate HALUCINA un box pentru o etichetă absentă
+        (ex. titlul paginii, pe reCAPTCHA interogarea „Verify you are human” nimerea titlul).
+        Caseta de bifat pe care o apeși nu e niciodată în banda de antet de sus, deci sărim
+        candidații de acolo și-l luăm pe primul din zona de conținut. Întoarce (BBox|None, screenshot)."""
         img = browser.screenshot()
+        header_y = self.HEADER_FRAC * img.height
+        first = None  # fallback dacă toți candidații sunt sus
         for lbl in LABELS:
             boxes = self.grounder.locate(img, lbl)
-            if boxes:
-                return boxes[0], img
-        return None, img
+            if not boxes:
+                continue
+            box = boxes[0]
+            if first is None:
+                first = box
+            if box.y1 >= header_y:
+                return box, img
+        return first, img
 
     def _checkbox_point(self, label: BBox) -> tuple[float, float]:
         """Centrul casetei de bifat: la stânga începutului textului, pe aceeași linie."""

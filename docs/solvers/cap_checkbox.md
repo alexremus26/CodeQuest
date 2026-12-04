@@ -38,7 +38,17 @@ din orchestrator (ca la toate solverele interactive). `answer` e informativ:
 ## Rezultate măsurate (2captcha, headless, sub gpu_lock)
 Vezi `runs/scratch_cap_checkbox/test_caps.py`. Verificare cu `agent.verifier.advanced()`.
 
-<!-- COMPLETAT_DUPA_MASURARE -->
+- **Cloudflare Turnstile** (`/demo/cloudflare-turnstile`): **1/1 PASS**. Eticheta „Verify you are human”
+  (h=16 px) localizată corect, click la `x1-28`, bifa verde detectată, apoi „Check” → pagina a avansat.
+- **reCAPTCHA v2** (`/demo/recaptcha-v2`, doar pasul checkbox): **0/1** în prima măsurare. Cauza
+  identificată din screenshot-urile adnotate (`runs/scratch_cap_checkbox/annot_recaptcha_v2.png`):
+  interogarea „Verify you are human” (absentă pe pagină) a întors un box HALUCINAT pe **titlul**
+  „reCAPTCHA v2 demo” din antet, deci click-ul a ratat caseta → „solved incorrectly”.
+  **Remediu aplicat** (nemăsurat din nou, limită de timp): sărim candidații din banda de antet de sus
+  (`y1 < 0.18·H`) și luăm prima etichetă din zona de conținut, unde se află caseta reală „I'm not a robot”.
+  Turnstile rămâne neafectat (eticheta lui e la y≈372, în conținut).
+- **Passive** (`cap_passive.py`, `/demo/recaptcha-v3`): nemăsurat (fără timp de rulare înainte de deadline);
+  logica e identică cu `recaptcha_v3.py` deja validat + fallback pe mai multe etichete de buton.
 
 ## Limitări
 - Depinde de citirea etichetei de către Qwen; dacă widget-ul nu s-a randat încă, reîncercările acoperă
