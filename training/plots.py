@@ -74,48 +74,149 @@ def plot_curves(log_path: str | Path, out_path: str | Path) -> None:
     print(f"Saved learning curves: {out_path}")
 
 
-def plot_ocr_curves(log_path: str | Path, out_path: str | Path) -> None:
-    """Loss, exact-match and character error rate per epoch for the OCR model."""
+def plot_ocr_curves(
+    log_path: str | Path,
+    out_path: str | Path,
+    meta_path: str | Path | None = None,
+) -> None:
+    """Three-panel learning-curve figure for the CRNN OCR model.
+
+    Panels: CTC loss, exact-match and character error rate. The best
+    validation epoch is marked, and ``meta_path`` (``weights/ocr_meta.json``)
+    adds the test metrics in the footer, ready for the presentation.
+    """
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from matplotlib.ticker import PercentFormatter
 
     with Path(log_path).open(newline="", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
     if not rows:
         raise SystemExit(f"Empty log file: {log_path}")
 
-    epochs = list(range(1, len(rows) + 1))
+    meta = {}
+    if meta_path and Path(meta_path).exists():
+        meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
+
+    epochs = [int(row["epoch"]) for row in rows]
     train_loss = [float(row["train_loss"]) for row in rows]
     val_loss = [float(row["val_loss"]) for row in rows]
     train_em = [float(row["train_em"]) for row in rows]
     val_em = [float(row["val_em"]) for row in rows]
     val_cer = [float(row["val_cer"]) for row in rows]
 
-    figure, axes = plt.subplots(1, 2, figsize=(12, 4))
+    best_index = max(range(len(rows)), key=lambda index: val_em[index])
+    best_epoch = int(meta.get("best_epoch", epochs[best_index]))
+    best_em = float(meta.get("best_val_exact_match", val_em[best_index]))
 
-    axes[0].plot(epochs, train_loss, marker="o", label="train")
-    axes[0].plot(epochs, val_loss, marker="o", label="val")
-    axes[0].set_title("CTC loss")
-    axes[0].set_xlabel("epoch")
-    axes[0].set_ylabel("loss")
-    axes[0].grid(alpha=0.3)
-    axes[0].legend()
+    train_color = "#2563EB"
+    val_color = "#EA580C"
+    cer_color = "#059669"
 
-    axes[1].plot(epochs, train_em, marker="o", label="train exact-match")
-    axes[1].plot(epochs, val_em, marker="o", label="val exact-match")
-    axes[1].plot(epochs, val_cer, marker="s", label="val CER")
-    axes[1].set_title("Exact-match / character error rate")
-    axes[1].set_xlabel("epoch")
+    plt.rcParams.update(
+        {
+            "font.size": 10,
+            "axes.titlesize": 11,
+            "axes.titleweight": "bold",
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+            "axes.grid": True,
+            "grid.alpha": 0.25,
+        }
+    )
+
+    figure, axes = plt.subplots(1, 3, figsize=(16, 5))
+
+    axes[0].plot(epochs, train_loss, color=train_color, marker="o", ms=4, label="antrenare")
+    axes[0].plot(epochs, val_loss, color=val_color, marker="o", ms=4, label="validare")
+    axes[0].set_title("Pierdere CTC")
+    axes[0].set_ylabel("pierdere")
+    axes[0].legend(frameon=False)
+
+    axes[1].plot(
+        epochs, train_em, color=train_color, marker="o", ms=4, label="antrenare"
+    )
+    axes[1].plot(
+        epochs, val_em, color=val_color, marker="o", ms=4, label="validare"
+    )
+    axes[1].set_title("Potrivire exactă")
+    axes[1].set_ylabel("CAPTCHA-uri citite perfect")
     axes[1].set_ylim(0, 1.05)
-    axes[1].grid(alpha=0.3)
-    axes[1].legend()
+    axes[1].yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+    axes[1].legend(frameon=False, loc="lower right")
 
-    figure.tight_layout()
+    axes[2].plot(
+        epochs, val_cer, color=cer_color, marker="s", ms=4, label="validare"
+    )
+    axes[2].set_title("CER (validare)")
+    axes[2].set_ylabel("CER")
+    axes[2].set_ylim(0, 1.05)
+    axes[2].yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+    axes[2].legend(frameon=False)
+
+    for axis in axes:
+        axis.set_xlabel("epocă")
+        axis.axvline(
+            best_epoch, color="#6B7280", linestyle="--", linewidth=1, alpha=0.75
+        )
+
+    axes[1].annotate(
+        f"best: {best_em:.1%}\n(epoca {best_epoch})",
+        xy=(best_epoch, best_em),
+        xytext=(best_epoch + 2.0, max(0.08, best_em - 0.45)),
+        fontsize=9,
+        color="#374151",
+        arrowprops={"arrowstyle": "->", "color": "#6B7280", "lw": 1},
+    )
+    axes[0].annotate(
+        f"early stop\n(epoca {epochs[-1]})",
+        xy=(epochs[-1], val_loss[-1]),
+        xytext=(epochs[-1] - 5.5, 1.15),
+        fontsize=9,
+        color="#374151",
+        arrowprops={"arrowstyle": "->", "color": "#6B7280", "lw": 1},
+    )
+
+    config = ", ".join(
+        part
+        for part in [
+            f"{meta.get('train_samples', '?'):,} train".replace(",", ".")
+            if "train_samples" in meta
+            else None,
+            f"{meta.get('val_samples', '?'):,} val".replace(",", ".")
+            if "val_samples" in meta
+            else None,
+            f"{meta.get('test_samples', '?'):,} test".replace(",", ".")
+            if "test_samples" in meta
+            else None,
+            f"batch {meta.get('batch_size', '?')}" if "batch_size" in meta else None,
+            f"{meta.get('epochs_ran', epochs[-1])} epoci",
+        ]
+        if part
+    )
+    figure.suptitle(
+        "OCR — CRNN + CTC pe „classic character”",
+        fontsize=15,
+        fontweight="bold",
+        y=0.98,
+    )
+    if config:
+        figure.text(0.5, 0.925, config, ha="center", fontsize=10, color="#4B5563")
+
+    if meta:
+        footer = (
+            f"Test: potrivire exactă {meta.get('test_exact_match', 0):.2%}   ·   "
+            f"CER {meta.get('test_cer', 0):.2%}   ·   "
+            f"best val exact-match {meta.get('best_val_exact_match', 0):.2%}"
+        )
+        figure.text(0.5, 0.01, footer, ha="center", fontsize=10, color="#111827")
+
+    figure.tight_layout(rect=(0, 0.04, 1, 0.90))
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(out_path, dpi=150)
+    figure.savefig(out_path, dpi=200, bbox_inches="tight")
     plt.close(figure)
     print(f"Saved OCR curves: {out_path}")
 
