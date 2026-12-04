@@ -1,16 +1,73 @@
-"""OCR pentru CAPTCHA de text (TrOCR-small).
+"""OCR pentru CAPTCHA de text.
 
-`MockOcr` întoarce string gol — util cât timp nu există weights.
-`TrOCRReader` încarcă un model HuggingFace local din `weights/trocr/`.
+Conține două familii de implementări:
+
+- ``MockOcr`` / ``TrOCRReader`` — wrapper TrOCR (HuggingFace), fără dependențe
+  grele la import. ``MockOcr`` întoarce string gol cât timp nu există weights;
+  ``TrOCRReader`` încarcă un model local din ``weights/trocr/``.
+- ``OCR`` / ``CRNN`` — model CRNN+CTC antrenat de noi pe ``classic character``
+  (``weights/ocr.pt``). Implementarea stă în ``perception/crnn_ocr.py`` și e
+  re-exportată aici lazy, ca ``import perception.ocr`` să meargă și pe o
+  mașină fără torch.
+
+Exemplu CRNN::
+
+    from perception.ocr import OCR
+    OCR("weights/ocr.pt").read(image)     # -> "hIJXnF"
 """
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PIL import Image
 
+if TYPE_CHECKING:  # pragma: no cover - doar pentru type checkers
+    from perception.crnn_ocr import (
+        CRNN,
+        DEFAULT_WEIGHTS,
+        IMG_HEIGHT,
+        IMG_WIDTH,
+        OCR,
+        OCRResult,
+        chars_to_index,
+        greedy_decode,
+        image_to_tensor,
+        images_to_batch,
+        prepare_image,
+    )
+
 DEFAULT_MODEL_DIR = Path("weights/trocr")
+
+_CRNN_EXPORTS = {
+    "IMG_HEIGHT",
+    "IMG_WIDTH",
+    "DEFAULT_WEIGHTS",
+    "prepare_image",
+    "image_to_tensor",
+    "images_to_batch",
+    "CRNN",
+    "OCRResult",
+    "greedy_decode",
+    "chars_to_index",
+    "OCR",
+}
+
+
+def __getattr__(name: str):
+    """Lazy import of the torch-based CRNN implementation."""
+    if name in _CRNN_EXPORTS:
+        module = importlib.import_module("perception.crnn_ocr")
+        value = getattr(module, name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(__all__)
 
 
 class MockOcr:
@@ -88,3 +145,11 @@ class TrOCRReader:
         if not images:
             return []
         return [self.read(image) for image in images]
+
+
+__all__ = [
+    "MockOcr",
+    "TrOCRReader",
+    "DEFAULT_MODEL_DIR",
+    *_CRNN_EXPORTS,
+]
