@@ -1,6 +1,12 @@
 dataset/
 .DS_Store
-weights/
-runs/
+
+# Python
 .venv/
 __pycache__/
+*.pyc
+
+# Generated training artifacts (never commit weights or runs)
+weights/
+runs/
+training/data/manifest.csv
