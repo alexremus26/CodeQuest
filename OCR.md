@@ -217,6 +217,11 @@ batch = reader.read_batch([img1, img2]) # listă de OCRResult
   ales. Poți forța `device="cpu"` (pe M2 e chiar puțin mai rapid la batch 1).
 - `read_batch` e recomandat dacă ai mai multe crop-uri — mult mai eficient.
 
+> Implementarea CRNN stă în `perception/crnn_ocr.py` și e re-exportată lazy din
+> `perception/ocr.py`, ca `import perception.ocr` să meargă și pe o mașină fără
+> torch (ex. `MockOcr` în agentul de browser). API-ul public rămâne cel de mai
+> sus.
+
 ### Reantrenare
 
 ```bash
@@ -239,7 +244,8 @@ pytest tests/test_ocr.py -q     # 5 teste
 ## 8. Fișiere create
 
 ```text
-perception/ocr.py               # modelul CRNN, preprocesare, greedy decode, clasa OCR
+perception/ocr.py               # fațadă: MockOcr / TrOCRReader + re-export lazy
+perception/crnn_ocr.py          # modelul CRNN, preprocesare, greedy decode, clasa OCR
 training/train_ocr.py           # antrenare, metrici, early stopping, checkpoint
 training/data/ocr_dataset.py    # scanare dataset, split, augmentări
 training/plots.py               # + plot_ocr_curves() pentru curbele de învățare

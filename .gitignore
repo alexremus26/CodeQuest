@@ -1,14 +1,17 @@
 dataset/
 .DS_Store
-
-# Python
 .venv/
 __pycache__/
 *.pyc
-
-# Generated training artifacts (never commit weights or runs)
 weights/
 runs/
 training/data/manifest.csv
-
 TASKS.md
+
+# Local secrets and transfer archives
+.env
+.env.*
+*.tar
+*.tar.gz
+code*.tar.gz
+outputs.tar.gz
