@@ -222,6 +222,32 @@ batch = reader.read_batch([img1, img2]) # listă de OCRResult
 > torch (ex. `MockOcr` în agentul de browser). API-ul public rămâne cel de mai
 > sus.
 
+### Export (TorchScript / ONNX)
+
+```bash
+python -m scripts.export_ocr
+```
+
+Produce:
+
+```text
+weights/ocr_ts.pt              # TorchScript (graful modelului, fără cod Python)
+weights/ocr.onnx               # ONNX, batch dinamic
+weights/ocr_export_meta.json   # charset, nume input/output, diferențe vs eager
+```
+
+Verificat local: TorchScript dă diferență **0** față de modelul eager, ONNX are
+diferență maximă **~9e-5**, iar textele decodate sunt identice pe imagini
+reale, pentru batch 1/2/3/7.
+
+Semnătura ONNX:
+- input `images`: `float32`, shape `(batch, 1, 32, 128)`, normalizat la `[-1, 1]`
+  (adică exact tensorul din `image_to_tensor(prepare_image(img))`);
+- output `log_probs`: `(31, batch, 63)`;
+- decodare: `greedy_decode(log_probs, idx_to_char)` din `perception.crnn_ocr`.
+
+Preprocesarea și decodarea rămân în Python — exportul conține doar rețeaua.
+
 ### Reantrenare
 
 ```bash
@@ -248,6 +274,7 @@ perception/ocr.py               # fațadă: MockOcr / TrOCRReader + re-export la
 perception/crnn_ocr.py          # modelul CRNN, preprocesare, greedy decode, clasa OCR
 training/train_ocr.py           # antrenare, metrici, early stopping, checkpoint
 training/data/ocr_dataset.py    # scanare dataset, split, augmentări
+scripts/export_ocr.py           # export TorchScript + ONNX
 training/plots.py               # + plot_ocr_curves() pentru curbele de învățare
 tests/test_ocr.py               # 5 teste unitare
 training/README.md              # secțiunea OCR (comenzi + rezultate)
@@ -272,7 +299,8 @@ runs/plots/ocr_curves.png       # loss / exact-match / CER
   clase cu text; acelea cer alt tip de OCR/preprocesare.
 - **Integrarea în solveri** (`solvers/normal.py`, `solvers/mtcaptcha.py`) nu e
   făcută — `perception/ocr.py` e interfața gata de folosit.
-- **Curbe de învățare**: `runs/plots/ocr_curves.png` e gata pentru prezentare.
+- **Curbe de învățare**: `docs/ocr_learning_curves.png` (versiunea pentru
+  prezentare) și `runs/plots/ocr_curves.png` (regenerată la fiecare antrenare).
 - Modelul poate fi îmbunătățit cu un backbone pretrained, dar pentru 8 GB și
   timpul disponibil, CRNN-ul antrenat de la zero e alegerea corectă.
 
