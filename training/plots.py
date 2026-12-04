@@ -74,6 +74,52 @@ def plot_curves(log_path: str | Path, out_path: str | Path) -> None:
     print(f"Saved learning curves: {out_path}")
 
 
+def plot_ocr_curves(log_path: str | Path, out_path: str | Path) -> None:
+    """Loss, exact-match and character error rate per epoch for the OCR model."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    with Path(log_path).open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    if not rows:
+        raise SystemExit(f"Empty log file: {log_path}")
+
+    epochs = list(range(1, len(rows) + 1))
+    train_loss = [float(row["train_loss"]) for row in rows]
+    val_loss = [float(row["val_loss"]) for row in rows]
+    train_em = [float(row["train_em"]) for row in rows]
+    val_em = [float(row["val_em"]) for row in rows]
+    val_cer = [float(row["val_cer"]) for row in rows]
+
+    figure, axes = plt.subplots(1, 2, figsize=(12, 4))
+
+    axes[0].plot(epochs, train_loss, marker="o", label="train")
+    axes[0].plot(epochs, val_loss, marker="o", label="val")
+    axes[0].set_title("CTC loss")
+    axes[0].set_xlabel("epoch")
+    axes[0].set_ylabel("loss")
+    axes[0].grid(alpha=0.3)
+    axes[0].legend()
+
+    axes[1].plot(epochs, train_em, marker="o", label="train exact-match")
+    axes[1].plot(epochs, val_em, marker="o", label="val exact-match")
+    axes[1].plot(epochs, val_cer, marker="s", label="val CER")
+    axes[1].set_title("Exact-match / character error rate")
+    axes[1].set_xlabel("epoch")
+    axes[1].set_ylim(0, 1.05)
+    axes[1].grid(alpha=0.3)
+    axes[1].legend()
+
+    figure.tight_layout()
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(out_path, dpi=150)
+    plt.close(figure)
+    print(f"Saved OCR curves: {out_path}")
+
+
 def plot_confusion(
     cm_path: str | Path, classes_path: str | Path, out_path: str | Path
 ) -> None:

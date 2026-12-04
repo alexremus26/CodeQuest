@@ -28,7 +28,7 @@ def main():
     # modelele se încarcă ÎNAINTE de browser, altfel fereastra stă albă ~25s și pare blocată
     print("Încarc modelele...", flush=True)
     qwen = None if os.getenv("GROUNDER") == "dom" else QwenGrounder()
-    detector = YoloDetector() if Path("weights/yolo_widgets.pt").exists() else MockDetector()
+    detector = YoloDetector() if Path("weights/detector.pt").exists() else MockDetector()
     print("Modele gata, pornesc browserul.", flush=True)
     with Browser(headless=os.getenv("HEADLESS") == "1") as b:
         grounder = qwen or DomGrounder(b.page)

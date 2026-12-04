@@ -6,7 +6,7 @@
 Ieșire:
     runs/detect/widgets/            → tot ce produce Ultralytics (results.png, confusion_matrix.png, ...)
     runs/detect/widgets/learning_curves.png  → curbele noastre, pentru prezentare
-    weights/yolo_widgets.pt         → modelul folosit de perception/detector.py
+    weights/detector.pt         → modelul folosit de perception/detector.py
 """
 import argparse
 import shutil
@@ -66,8 +66,8 @@ def main():
     run = Path(model.trainer.save_dir)  # Ultralytics poate prefixa calea cu runs_dir-ul său
     plot_curves(run / "results.csv", run / "learning_curves.png")
     Path("weights").mkdir(exist_ok=True)
-    shutil.copy(run / "weights/best.pt", "weights/yolo_widgets.pt")
-    print(f"\n✔ model: weights/yolo_widgets.pt\n✔ curbe: {run / 'learning_curves.png'}")
+    shutil.copy(run / "weights/best.pt", "weights/detector.pt")
+    print(f"\n✔ model: weights/detector.pt\n✔ curbe: {run / 'learning_curves.png'}")
 
 
 if __name__ == "__main__":

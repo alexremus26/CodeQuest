@@ -16,4 +16,5 @@ matplotlib>=3.8
 opencv-python>=4.9
 timm>=1.0
 ultralytics>=8.2
+transformers>=4.40
 pyyaml>=6.0
