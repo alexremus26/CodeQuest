@@ -34,6 +34,7 @@ if TYPE_CHECKING:  # pragma: no cover - doar pentru type checkers
         OCRResult,
         chars_to_index,
         greedy_decode,
+        greedy_decode_details,
         image_to_tensor,
         images_to_batch,
         prepare_image,
@@ -51,6 +52,7 @@ _CRNN_EXPORTS = {
     "CRNN",
     "OCRResult",
     "greedy_decode",
+    "greedy_decode_details",
     "chars_to_index",
     "OCR",
 }

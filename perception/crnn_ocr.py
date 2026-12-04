@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Sequence
 
 import torch
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 from torch import nn
 
 IMG_HEIGHT = 32
@@ -149,8 +149,10 @@ class CRNN(nn.Module):
     def forward(
         self, images: torch.Tensor, aux_length: int | None = None
     ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
-        features = self.cnn(images)  # (B, 512, 1, T)
-        features = features.squeeze(2).permute(2, 0, 1)  # (T, B, 512)
+        features = self.cnn(images)  # (B, 512, H', T)
+        # Mean over the (usually 1-cell) height keeps the model usable with
+        # taller inputs, e.g. 64x256, where the final conv leaves H'=3.
+        features = features.mean(dim=2).permute(2, 0, 1)  # (T, B, 512)
         features, _ = self.rnn(features)
         logits = self.fc(features)  # (T, B, C)
         log_probs = logits.log_softmax(dim=2)
@@ -170,6 +172,29 @@ class OCRResult:
         return bool(self.text)
 
 
+def greedy_decode_details(
+    log_probs: torch.Tensor,
+    idx_to_char: dict[int, str],
+    blank: int = 0,
+) -> list[list[tuple[str, float]]]:
+    """CTC greedy decode returning ``(char, probability)`` per kept step."""
+    probabilities = log_probs.detach().float().exp()  # (T, B, C)
+    max_probs, max_idx = probabilities.max(dim=2)  # (T, B)
+    max_probs = max_probs.transpose(0, 1)  # (B, T)
+    max_idx = max_idx.transpose(0, 1)  # (B, T)
+
+    results: list[list[tuple[str, float]]] = []
+    for sequence, scores in zip(max_idx, max_probs):
+        kept: list[tuple[str, float]] = []
+        previous = blank
+        for index, score in zip(sequence.tolist(), scores.tolist()):
+            if index != blank and index != previous:
+                kept.append((idx_to_char[index], score))
+            previous = index
+        results.append(kept)
+    return results
+
+
 def greedy_decode(
     log_probs: torch.Tensor,
     idx_to_char: dict[int, str],
@@ -180,23 +205,12 @@ def greedy_decode(
     ``log_probs`` is ``(T, B, C)`` on any device. Repeats are collapsed and
     blanks removed. Confidence is the mean probability of the kept characters.
     """
-    probabilities = log_probs.detach().float().exp()  # (T, B, C)
-    max_probs, max_idx = probabilities.max(dim=2)  # (T, B)
-    max_probs = max_probs.transpose(0, 1)  # (B, T)
-    max_idx = max_idx.transpose(0, 1)  # (B, T)
-
     results: list[OCRResult] = []
-    for sequence, scores in zip(max_idx, max_probs):
-        chars: list[str] = []
-        kept_scores: list[float] = []
-        previous = blank
-        for index, score in zip(sequence.tolist(), scores.tolist()):
-            if index != blank and index != previous:
-                chars.append(idx_to_char[index])
-                kept_scores.append(score)
-            previous = index
-        confidence = sum(kept_scores) / len(kept_scores) if kept_scores else 0.0
-        results.append(OCRResult("".join(chars), confidence))
+    for kept in greedy_decode_details(log_probs, idx_to_char, blank):
+        confidence = (
+            sum(score for _, score in kept) / len(kept) if kept else 0.0
+        )
+        results.append(OCRResult("".join(char for char, _ in kept), confidence))
     return results
 
 
@@ -260,7 +274,80 @@ class OCR:
         return greedy_decode(log_probs, self.idx_to_char)
 
     def read(self, image: Image.Image) -> str:
-        return self.read_batch([image])[0].text
+        """Read one crop (3-view TTA; use read_batch for the fast single view)."""
+        return self.read_batch_tta([image])[0].text
 
     def read_result(self, image: Image.Image) -> OCRResult:
+        return self.read_batch_tta([image])[0]
+
+    def read_result_single(self, image: Image.Image) -> OCRResult:
+        """Fast single-view result (no TTA); useful for bulk evaluation."""
         return self.read_batch([image])[0]
+
+    @torch.inference_mode()
+    def read_batch_tta(self, images: Sequence[Image.Image]) -> list[OCRResult]:
+        """Read original, median-filtered and inverted views, then fuse.
+
+        Outlined glyphs (the live 2captcha style) are resolved by different
+        views: the median view often keeps thin crossbars and digits, while
+        the inverted view separates glyphs merged with their shadow. For every
+        position we keep the character with the highest probability across the
+        views; if the views disagree on length we use the most confident one.
+        """
+        if not images:
+            return []
+        bases = [image.convert("RGB") for image in images]
+        views = [
+            [prepare_image(image, self.img_height, self.img_width) for image in bases],
+            [
+                prepare_image(
+                    image.filter(ImageFilter.MedianFilter(3)),
+                    self.img_height,
+                    self.img_width,
+                )
+                for image in bases
+            ],
+            [
+                prepare_image(
+                    ImageOps.invert(image), self.img_height, self.img_width
+                )
+                for image in bases
+            ],
+        ]
+        batch = torch.stack(
+            [image_to_tensor(prepared) for view in views for prepared in view],
+            dim=0,
+        ).to(self.device)
+        log_probs = self.model(batch)  # (T, 3B, C)
+        details = greedy_decode_details(log_probs, self.idx_to_char)
+        count = len(images)
+        return [
+            self._fuse(
+                [details[index], details[index + count], details[index + 2 * count]]
+            )
+            for index in range(count)
+        ]
+
+    @staticmethod
+    def _fuse(views: list[list[tuple[str, float]]]) -> OCRResult:
+        def mean(kept: list[tuple[str, float]]) -> float:
+            return sum(score for _, score in kept) / len(kept) if kept else 0.0
+
+        if len({len(view) for view in views}) != 1:
+            best = max(views, key=mean)
+            return OCRResult("".join(char for char, _ in best), mean(best))
+
+        chars: list[str] = []
+        scores: list[float] = []
+        for position in range(len(views[0])):
+            candidates = [view[position] for view in views]
+            char, score = max(candidates, key=lambda item: item[1])
+            chars.append(char)
+            scores.append(score)
+        return OCRResult("".join(chars), sum(scores) / len(scores) if scores else 0.0)
+
+    def read_tta(self, image: Image.Image) -> str:
+        return self.read_batch_tta([image])[0].text
+
+    def read_result_tta(self, image: Image.Image) -> OCRResult:
+        return self.read_batch_tta([image])[0]

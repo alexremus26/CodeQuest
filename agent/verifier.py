@@ -10,8 +10,9 @@ def check(browser) -> bool | None:
         return None
     text = main.inner_text().lower()
     head = text[:600]  # mesajul de rezultat apare sus, lângă widget
-    if any(s in head for s in FAILURE):
-        return False
+    # succesul primul: JSON-ul afișat după succes conține "error-codes": [] (fals FAIL pe Turnstile)
     if any(s in head for s in SUCCESS):
         return True
+    if any(s in head for s in FAILURE):
+        return False
     return None

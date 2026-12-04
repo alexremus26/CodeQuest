@@ -19,9 +19,23 @@ def register(solver: Solver) -> None:
 
 def init_solvers(grounder: Grounder) -> None:
     """Înregistrează solverele reale. Adăugați-le pe ale voastre aici."""
+    from solvers.normal import NormalSolver
     from solvers.recaptcha_v3 import RecaptchaV3Solver
+    from solvers.rotate import RotateSolver
+    from solvers.text import TextSolver
+    from solvers.mtcaptcha import MTCaptchaSolver
+    from solvers.turnstile import TurnstileSolver
+    from solvers.click import ClickSolver
+    from solvers.recaptcha_v2 import RecaptchaV2Solver
 
     register(RecaptchaV3Solver(grounder))
+    register(NormalSolver(grounder))
+    register(RotateSolver(grounder))
+    register(TextSolver(grounder))
+    register(MTCaptchaSolver(grounder))
+    register(TurnstileSolver(grounder))
+    register(ClickSolver(grounder))
+    register(RecaptchaV2Solver(grounder))
 
 
 def get_solver(t: CaptchaType) -> Solver:
