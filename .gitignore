@@ -10,3 +10,5 @@ __pycache__/
 weights/
 runs/
 training/data/manifest.csv
+
+TASKS.md

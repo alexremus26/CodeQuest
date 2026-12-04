@@ -10,9 +10,11 @@ training/
 ├── data/
 │   ├── parsers.py        # citește fiecare folder din dataset (formate diferite)
 │   ├── split.py          # face manifest.csv + split 80/10/10
-│   └── datasets.py       # Dataset PyTorch + augmentări (pentru antrenare)
+│   ├── datasets.py       # Dataset PyTorch + augmentări (pentru clasificator)
+│   └── ocr_dataset.py    # Dataset PyTorch pentru OCR (eticheta = numele fișierului)
 ├── train_classifier.py   # EfficientNet-B0, 2 faze
-└── plots.py              # curbe loss/acc + confusion matrix
+├── train_ocr.py          # CRNN + CTC pe classic character CAPTCHA
+└── plots.py              # curbe loss/acc + confusion matrix + curbe OCR
 ```
 
 ## Pași
@@ -83,6 +85,79 @@ python -m training.plots \
 ```
 
 Rezultă `runs/plots/learning_curves.png` și `runs/plots/confusion_matrix.png`.
+
+## OCR (CRNN + CTC) pe `classic character`
+
+TrOCR-small nu încape confortabil pe 8 GB RAM la fine-tuning, așa că OCR-ul
+folosește un **CRNN mic (~8.7M parametri) + CTC**. Merge pe MPS (M2) sau CPU;
+dacă backend-ul MPS nu are `CTCLoss`, loss-ul se calculează automat pe CPU.
+
+### 1. Antrenează
+
+```bash
+python -m training.train_ocr \
+    --root "dataset/dataset/classic character CAPTCHA" \
+    --epochs 25 --batch-size 64 --lr 1e-3
+```
+
+Eticheta fiecărei imagini e numele fișierului (`hIJXnF.png` → `hIJXnF`), deci
+nu ai nevoie de manifest. Opțiuni utile:
+
+- `--limit 6000` — probe rapide, înainte de run-ul complet
+- `--device auto|cpu|mps` — `auto` alege MPS când e disponibil
+- `--val-fraction` / `--test-fraction` (implicit 3% fiecare)
+- `--patience 6` — early stopping pe exact-match-ul de validare
+
+Pe M2 8 GB merge cu ~170 img/s (batch 64), deci un epoch pe 60k imagini durează
+câteva minute. Antrenarea completă e de ordinul orelor, nu al zilelor.
+
+> **De ce `--aux-weight`:** CTC pur cade ușor într-o soluție constantă pe seturi
+> mari (loss ~4.2, exact-match 0). Pierderea auxiliară de clasificare pe cele 6
+> poziții fixe (implicit `0.5`) dă supervizare densă și sparge acel optim;
+> modelul rămâne CRNN+CTC, iar inferența folosește CTC. Cu `--aux-weight 0`
+> revii la CTC pur. Se activează doar dacă toate etichetele au aceeași lungime.
+
+Pe un GPU (RunPod RTX 4090/4500) antrenarea completă pe ~94k imagini durează
+~20–30 min la batch 128 cu `--workers 8`.
+
+Produce:
+
+```text
+weights/ocr.pt                  # model + charset + dimensiunea de intrare
+weights/ocr_chars.json          # {"blank": 0, "chars": "..."}
+weights/ocr_meta.json           # exact-match / CER pe test
+runs/ocr_log.csv                # o linie per epocă
+runs/ocr_test_predictions.csv   # truth vs prediction, cu confidence
+runs/plots/ocr_curves.png       # loss + exact-match + CER
+```
+
+### 2. Folosește modelul (agentul)
+
+```python
+from PIL import Image
+from perception.ocr import OCR
+
+reader = OCR("weights/ocr.pt")          # alege MPS automat
+reader.read(Image.open("captcha.png"))  # -> "hIJXnF"
+reader.read_result(img)                 # -> OCRResult(text=..., confidence=...)
+```
+
+Intrarea poate fi orice crop RGB/L: `prepare_image` face grayscale,
+autocontrast și resize cu păstrarea aspectului (pad negru la 32×128).
+
+### Rezultate de referință (RunPod RTX PRO 4500)
+
+Run complet: 93.997 train / 3.000 val / 3.000 test, batch 128, `lr=1e-3`,
+`--aux-weight 0.5`, max 60 epoci, early stopping la 24 (best la 16).
+
+```text
+test exact-match: 93.63%
+test CER:          1.10%
+best val EM:       94.40%
+```
+
+Pe M2 (inferență): ~80 img/s batch 1 pe MPS, ~124 img/s pe CPU. Pentru un
+singur CAPTCHA, ambele sunt mult sub timpul de rezolvare al agentului.
 
 ## Reguli de care să nu uiți
 
