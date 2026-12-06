@@ -1,0 +1,3 @@
+image,class_key,notes,source
+normal_2captcha_w9h5k.jpg,classic_character,"2captcha public Normal demo crop; text W9H5K; TEST ONLY, never training","https://2captcha.com/dist/web/assets/captcha-rn1S3orp.jpg"
+unknown_2captcha_click_example.jpg,unknown,"2captcha public Click Captcha example; not one of the 18 dataset families; OOD negative; TEST ONLY, never training","https://2captcha.com/dist/web/assets/captcha-Cb9ne9VT.jpg"

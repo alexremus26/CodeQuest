@@ -63,7 +63,7 @@ def test_classifier_loads_and_predicts():
     classifier = CaptchaClassifier()
     image = Image.new("RGB", (320, 80), "white")
     result = classifier.predict(image)
-    assert result["class_key"] in classifier.classes
+    assert result["class_key"] in {*classifier.classes, "unknown"}
     assert 0.0 <= result["confidence"] <= 1.0
     assert isinstance(result["captcha_type"], CaptchaType)
 
@@ -79,4 +79,7 @@ def test_classifier_batch():
     images = [Image.new("RGB", (320, 80), "white") for _ in range(2)]
     results = classifier.predict_batch(images)
     assert len(results) == 2
-    assert all(result["class_key"] in classifier.classes for result in results)
+    assert all(
+        result["class_key"] in {*classifier.classes, "unknown"}
+        for result in results
+    )
