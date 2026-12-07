@@ -32,10 +32,10 @@ din orchestrator (ca la toate solverele interactive). `answer` e informativ:
 `"clicked"` / `"clicked+green"` / `"...+Check"` / `"auto-pass"`.
 
 ## Model
-- Grounding: `grounding/qwen_vl.py` (Qwen2.5-VL-3B, 4-bit MLX, local). Fără alte modele.
+- Grounding: `grounding/qwen_vl.py` (Qwen2.5-VL-3B servit de Ollama, local). Fără alte modele.
 - Bifa verde: heuristică pe pixeli (NumPy), fără model.
 
-## Rezultate măsurate (2captcha, headless, sub gpu_lock)
+## Rezultate măsurate (2captcha, headless, sub gpu_lock) — pe backend-ul MLX anterior; de revalidat pe Ollama
 Vezi `runs/scratch_cap_checkbox/test_caps.py`. Verificare cu `agent.verifier.advanced()`.
 
 - **Cloudflare Turnstile** (`/demo/cloudflare-turnstile`): **1/1 PASS**. Eticheta „Verify you are human”

@@ -407,8 +407,8 @@ layout: two-cols
 <div class="mt-4 space-y-4 text-base">
 
 <div>
-<b>Qwen2.5-VL-3B · MLX · 4-bit</b><br/>
-rulează local pe Mac; întoarce bbox-uri pentru o interogare text.
+<b>Qwen2.5-VL-3B · Ollama</b><br/>
+rulează local prin Ollama; întoarce bbox-uri pentru o interogare text.
 </div>
 
 <div>
@@ -418,7 +418,7 @@ screenshot întreg → găsește zona → crop + zoom → re-întreabă.
 
 <div>
 <b>Navigare</b><br/>
-găsește link-urile din meniul lateral: <b>8/8</b> corecte.
+găsește link-urile din meniul lateral: <b>8/8</b> corecte (măsurat pe MLX; de revalidat pe Ollama).
 </div>
 
 <div class="text-sm opacity-75">
@@ -449,7 +449,8 @@ Restul sistemului nu trebuie să știe cum funcționează.
 
 <!--
 Qwen-VL nu se fine-tunează (cerința e operaționalizare; LoRA nu încape în 16GB).
-MLX 4-bit pe M2; benchmark-ul a fost sub 30 min.
+Servit de Ollama (`qwen2.5vl:3b`), pe orice OS. Backend-ul anterior era MLX 4-bit pe M2;
+benchmark-ul de atunci a fost sub 30 min (de revalidat pe Ollama).
 -->
 
 ---

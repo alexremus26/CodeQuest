@@ -58,7 +58,9 @@ def _load():
 
     import os
 
-    dev = os.getenv("RV2_DEVICE") or ("mps" if torch.backends.mps.is_available() else "cpu")
+    dev = os.getenv("RV2_DEVICE") or (
+        "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+    )
     model = CLIPModel.from_pretrained(MODEL).to(dev).eval()
     return model, CLIPProcessor.from_pretrained(MODEL), dev
 

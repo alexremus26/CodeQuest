@@ -60,12 +60,13 @@ Bucla unui run, în 5 pași:
 Mesaj cheie: *„Creierul decide, ochii (modelele) văd, mâinile (Playwright) execută.”*
 
 ## Slide 5 — Visual Grounding *(3p identificare + 3p operaționalizare)*
-- Model: **Qwen2.5-VL-3B**, 4-bit, rulat local prin **MLX** pe Mac M4.
+- Model: **Qwen2.5-VL-3B**, rulat local prin **Ollama** (`qwen2.5vl:3b`).
 - Ce face: primește screenshot + text („unde e butonul Check?”) → întoarce coordonate.
 - Operaționalizare, cu cifre:
   - rezoluție 1176×840 (multiplu de 28): **9/9** elemente găsite corect; la 896×644 doar 6/9 → am păstrat-o pe cea mare;
   - pe tot ecranul confunda etichete similare („reCAPTCHA v3” vs „v3 Enterprise”); soluția: **grounding în doi pași** (găsește meniul → zoom → caută link-ul) → **8/8** link-uri corecte;
   - ~7 s / apel.
+  - *Cifrele 9/9, 8/8 și ~7 s au fost măsurate pe backend-ul MLX anterior; pe Ollama sunt de revalidat.*
 - **Figura:** `docs/prezentare/grounding_exemplu.png` (box-ul desenat de model).
 
 ## Slide 6 — Agentul și orchestratorul *(3p framework + 4p orchestrator)*
@@ -130,7 +131,7 @@ Nu un solver per site, ci **unul per familie de provocare**, care merge oriunde 
 | Fără provocare | reCAPTCHA v3 | doar butonul |
 
 ## Slide 11 — Rezultate pe 2captcha *(32p — cel mai mare punctaj)*
-Măsurat, câte 5 încercări pe tip:
+Măsurat pe backend-ul MLX anterior, câte 5 încercări pe tip (de revalidat pe Ollama):
 
 | Tip | Treceri |
 |---|---|
@@ -149,7 +150,7 @@ Măsurat, câte 5 încercări pe tip:
 
 ## Slide 12 — Robustețe: site-ul organizatorilor (neal.fun „I'm Not a Robot”)
 - Agentul universal pornește cu o comandă: `python -m scripts.solve <url>`.
-- Validat pe 2captcha fără nicio logică specifică site-ului: a recunoscut familia și a trecut **5 din 7** tipuri dintr-o singură încercare (Normal, reCAPTCHA v3, Turnstile, Rotate, Click ✓). MTCaptcha a ratat (eroare OCR), iar Text Captcha a picat pentru că e o *întrebare* („ce zi e azi?”), nu text deformat — agentul universal nu are încă o familie „întrebare-răspuns”; comanda dedicată `run_2captcha` o rezolvă 5/5.
+- Validat pe 2captcha fără nicio logică specifică site-ului (măsurat pe backend-ul MLX): a recunoscut familia și a trecut **5 din 7** tipuri dintr-o singură încercare (Normal, reCAPTCHA v3, Turnstile, Rotate, Click ✓). MTCaptcha a ratat (eroare OCR), iar Text Captcha a picat pentru că e o *întrebare* („ce zi e azi?”), nu text deformat — agentul universal nu are încă o familie „întrebare-răspuns”; comanda dedicată `run_2captcha` o rezolvă 5/5.
 - Nivelurile văzute se mapează pe familiile noastre:
   1. Checkbox → căsuță
   2. Stop Signs → grilă (YOLO găsește stop sign cu **0.97**)
@@ -162,7 +163,7 @@ Măsurat, câte 5 încercări pe tip:
 Planificați **2–3 minute**. Ordinea recomandată:
 1. **2captcha (sigur):** `ORCH=llm KEEP_OPEN=1 python -m scripts.run_2captcha` — browserul vizibil, terminalul arată fiecare decizie a agentului.
 2. **Site-ul organizatorilor:** `python -m scripts.solve https://neal.fun/not-a-robot/` → treceți poarta, Enter, agentul joacă nivelurile.
-- **Rulați o dată înainte de prezentare** (modelele se încarcă ~25 s; GPU-ul trebuie să fie liber).
+- **Rulați o dată înainte de prezentare** (primul apel Qwen-VL încarcă modelul ~25 s; GPU-ul trebuie să fie liber).
 - Plan B dacă pică live: înregistrare video de rezervă + log-ul din `run_2captcha_7din7.log`.
 
 ## Slide 14 — Limitări și ce urmează
@@ -177,10 +178,10 @@ Juriul apreciază analiza onestă mai mult decât cifre umflate:
 ## Ce să știe vorbitorii (15p — întrebări)
 Fiecare să poată explica, fără să citească:
 - **De ce două niveluri de clasificare?** YOLO vede pagina (unde și ce widget), EfficientNet vede crop-ul (ce puzzle) — întrebări diferite.
-- **De ce Qwen și YOLO, nu doar unul?** YOLO e rapid (~50 ms) dar știe doar 8 clase; Qwen găsește orice element descris în cuvinte, dar e lent (~7 s).
+- **De ce Qwen și YOLO, nu doar unul?** YOLO e rapid (~50 ms) dar știe doar 8 clase; Qwen găsește orice element descris în cuvinte, dar e lent (~7 s, măsurat pe MLX; de revalidat pe Ollama).
 - **Ce e hardcodat?** Niciun răspuns. Răspunsurile vin din modele; doar navigarea pe cele 8 pagini 2captcha e configurată (cerută de regulament).
 - **De ce LLM-ul nu decide succesul?** LLM-ul poate „crede” că a reușit; verificarea se face pe pagina reală.
-- **E ceva în cloud?** Nu. Totul local: Qwen-VL (MLX), qwen3 (Ollama), CLIP, YOLO, OpenCV — toate open-weights / open-source.
+- **E ceva în cloud?** Nu. Totul local: Qwen-VL (Ollama), qwen3 (Ollama), CLIP, YOLO, OpenCV — toate open-weights / open-source.
 
 ## Atenție la regulament
 - Regulamentul cere AI folosit **asistiv**. Prezentați munca ca a echipei și asigurați-vă că fiecare **înțelege și poate explica** ce a făcut.
@@ -214,7 +215,7 @@ Fiecare să poată explica, fără să citească:
 
 | Model | Rol |
 |---|---|
-| Qwen2.5-VL-3B | cel mai folosit: navigare 8/8, găsirea butoanelor, OCR pe Normal și MTCaptcha, citirea instrucțiunilor |
+| Qwen2.5-VL-3B (Ollama) | cel mai folosit: navigare (8/8 măsurat pe MLX), găsirea butoanelor, OCR pe Normal și MTCaptcha, citirea instrucțiunilor |
 | CLIP ViT-L/14 | Rotate (alege unghiul) și grilele reCAPTCHA v2 cu obiecte care nu sunt în COCO |
 | YOLO11x-seg | grilele reCAPTCHA v2 cu obiecte COCO (mașini, biciclete, stop sign) |
 | qwen3-4b-instruct | răspunde la Text Captcha și, în `run_2captcha` cu `ORCH=llm`, alege uneltele |

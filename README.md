@@ -10,9 +10,9 @@ Ghidul de prezentare: [`docs/PREZENTARE.md`](docs/PREZENTARE.md).
 
 ## 1. Ce îți trebuie
 
-- **Mac cu Apple Silicon** (M1–M4), ~16 GB RAM. Qwen-VL rulează prin MLX, care e doar pentru Apple Silicon.
+- **Orice OS** (macOS Intel sau Apple Silicon, Linux, Windows), ~16 GB RAM recomandați. Qwen-VL rulează prin Ollama, deci nu cere Apple Silicon.
 - **Python 3.12** (3.15 e prea nou pentru PyTorch).
-- **Ollama**, de pe [ollama.com](https://ollama.com), pentru LLM-ul local.
+- **Ollama ≥ 0.7.0**, de pe [ollama.com](https://ollama.com), pentru ambele modele locale (Qwen-VL și LLM).
 - ~10 GB spațiu pentru modele.
 
 ## 2. Instalare (o singură dată)
@@ -20,12 +20,13 @@ Ghidul de prezentare: [`docs/PREZENTARE.md`](docs/PREZENTARE.md).
 ```bash
 cd CodeQuest
 python3.12 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 
 pip install -r requirements-agent.txt
 python -m playwright install chromium
 
 ollama pull qwen3:4b-instruct-2507-q4_K_M
+ollama pull qwen2.5vl:3b
 ```
 
 ### Modelele (`weights/`, nu sunt în git)
@@ -34,22 +35,14 @@ ollama pull qwen3:4b-instruct-2507-q4_K_M
 
 | Fișier | Ce e | De unde |
 |---|---|---|
-| `qwen2.5-vl-3b-4bit/` | Qwen2.5-VL (visual grounding) | se descarcă, vezi mai jos |
 | `detector.pt` | YOLO11n antrenat de noi | de la echipă / `python -m training.train_detector` |
 | `classifier.pt`, `class_map.json`, `model_meta.json` | EfficientNet-B0 antrenat de noi | de la echipă |
 | `ocr.pt`, `ocr_meta.json`, `ocr_chars.json` | CRNN OCR antrenat de noi | de la echipă |
 | `recaptcha_v2_yolo11x-seg.pt` | YOLO-seg COCO | se descarcă singur la prima rulare |
 
-Descărcarea Qwen-VL (~3 GB):
-```bash
-mkdir -p weights/qwen2.5-vl-3b-4bit && cd weights/qwen2.5-vl-3b-4bit
-HF_HUB_DISABLE_XET=1 hf download mlx-community/Qwen2.5-VL-3B-Instruct-4bit --exclude "*.safetensors" --local-dir .
-curl -L -C - -o model.safetensors https://huggingface.co/mlx-community/Qwen2.5-VL-3B-Instruct-4bit/resolve/main/model.safetensors
-cd ../..
-```
-`curl` reia descărcarea dacă se întrerupe; descărcarea direct prin `hf` se blochează uneori la jumătate.
+Qwen2.5-VL nu mai stă în `weights/`: e servit de Ollama (`ollama pull qwen2.5vl:3b`).
 
-CLIP (`openai/clip-vit-large-patch14`, ~1,7 GB) se descarcă automat la prima rulare a lui Rotate sau a grilelor.
+CLIP (`openai/clip-vit-large-patch14`, ~1,7 GB) se descarcă automat la prima rulare a lui Rotate sau a grilelor; PyTorch îl ține în cache-ul Hugging Face.
 
 ## 3. Rulare
 
@@ -87,6 +80,9 @@ Tipuri: `normal`, `text`, `rotate`, `click`, `turnstile`, `recaptcha_v2`, `recap
 | `DEBUG=1` | salvează în `runs/debug/` fiecare apel Qwen, cu box-ul desenat |
 | `HEADLESS=1` | fără fereastră |
 | `GROUNDER=dom` | test rapid fără Qwen (doar pentru dezvoltare) |
+| `VLM_MODEL` | tag-ul Ollama pentru Qwen-VL (implicit `qwen2.5vl:3b`) |
+| `OLLAMA_HOST` | adresa daemonului Ollama (implicit `http://localhost:11434`) |
+| `OLLAMA_TIMEOUT` | timeout în secunde pentru apelurile Qwen-VL (implicit `120`) |
 
 ### Un singur solver, de mai multe ori
 ```bash
@@ -95,22 +91,24 @@ python -m scripts.try_solver rotate solvers.rotate:RotateSolver --n 5
 
 ## 4. Ce să te aștepți
 
-- Modelele se încarcă ~25 s la pornire.
+- Primul apel Qwen-VL poate dura ~25 s cât Ollama încarcă modelul în memorie.
 - Un apel Qwen-VL durează ~7 s, deci un CAPTCHA ia 15–90 s.
+  (Timpii și cifrele de mai jos au fost măsurați pe backend-ul MLX anterior; pe Ollama sunt de revalidat.)
 - reCAPTCHA v2 e cel mai lent (3–5 min): Google cere multe grile la rând. E pus ultimul.
 - Rezultatele sunt în `runs/attempts.jsonl`, deciziile agentului LLM în `runs/agent_trace.jsonl`.
 
-Rezultate măsurate pe 2captcha: v3, Normal, Text, Rotate, Click, Turnstile **5/5**, MTCaptcha **4/5**, reCAPTCHA v2 **~3/5**.
+Rezultate măsurate pe 2captcha (backend MLX anterior): v3, Normal, Text, Rotate, Click, Turnstile **5/5**, MTCaptcha **4/5**, reCAPTCHA v2 **~3/5**.
 
 ## 5. Probleme frecvente
 
 | Simptom | Soluție |
 |---|---|
 | „alt test folosește GPU-ul, aștept...” | rulează deja alt script care folosește GPU-ul; așteaptă sau oprește-l. Lacăt blocat: `rm -rf /tmp/codequest_gpu.lock` |
-| Browserul rămâne alb la pornire | e normal ~25 s, cât se încarcă modelele |
+| Browserul rămâne alb la pornire | e normal ~25 s, cât se încarcă YOLO/CLIP; Qwen-VL se încarcă la primul apel |
 | Agentul LLM nu face nimic | Ollama nu rulează sau lipsește modelul: `ollama pull qwen3:4b-instruct-2507-q4_K_M` |
+| Qwen-VL nu răspunde / lipsește modelul | `ollama pull qwen2.5vl:3b`; verifică `OLLAMA_HOST` dacă daemonul nu e pe `localhost:11434` |
 | neal.fun rămâne pe „Performing security verification” | poartă Cloudflare reală: rulează cu `--gate` și treci-o tu |
-| Memorie plină / foarte lent | închide aplicațiile grele; Qwen-VL + CLIP + Ollama ocupă ~7 GB |
+| Memorie plină / foarte lent | închide aplicațiile grele; Ollama (Qwen-VL + qwen3) + CLIP ocupă ~7 GB |
 
 ## 6. Structura
 

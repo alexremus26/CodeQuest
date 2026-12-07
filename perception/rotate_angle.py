@@ -101,7 +101,9 @@ def _clip():
 
     import os
 
-    dev = os.getenv("ROTATE_CLIP_DEVICE") or ("mps" if torch.backends.mps.is_available() else "cpu")
+    dev = os.getenv("ROTATE_CLIP_DEVICE") or (
+        "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+    )
     model = CLIPModel.from_pretrained(CLIP_ID).eval().to(dev)
     proc = CLIPProcessor.from_pretrained(CLIP_ID)
     with torch.no_grad():

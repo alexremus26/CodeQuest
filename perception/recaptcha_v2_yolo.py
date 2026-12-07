@@ -24,6 +24,7 @@ def _model():
     if not Path(WEIGHTS).exists():
         import urllib.request
 
+        Path(WEIGHTS).parent.mkdir(parents=True, exist_ok=True)
         urllib.request.urlretrieve(URL, WEIGHTS)
     return YOLO(WEIGHTS)
 

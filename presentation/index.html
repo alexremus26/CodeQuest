@@ -271,10 +271,10 @@
 
         <div class="grounding">
           <div class="qwen">
-            <h3>Qwen2.5-VL-3B <span>MLX · 4-bit</span></h3>
+            <h3>Qwen2.5-VL-3B <span>Ollama · local</span></h3>
             <p class="qwen__stat"><span data-count="8">8</span>/8 <span>link-uri găsite în meniul lateral</span></p>
             <p>Cel mai folosit model: navigare, găsirea butoanelor, citirea instrucțiunilor și OCR pe Normal și MTCaptcha.</p>
-            <p>Rulează local pe Mac. Coarse-to-fine: screenshot întreg → crop + zoom → re-întrebare.</p>
+            <p>Rulează local prin Ollama, pe orice OS. Coarse-to-fine: screenshot întreg → crop + zoom → re-întrebare.</p>
             <code>locate(img, query) → list[BBox]</code>
           </div>
 
@@ -322,7 +322,7 @@
           <div><span data-count="97.2" data-decimals="1">97.2</span>%<p>CRNN · exact-match dataset</p></div>
           <div><span>8/8</span><p>link-uri de navigare</p></div>
         </div>
-        <p class="small results__note">Cifrele 1.0, 72/72 și 97.2% sunt pe dataset. Pe 2captcha, YOLO11n și Qwen2.5-VL sunt pe drumul principal.</p>
+        <p class="small results__note">Cifrele 1.0, 72/72 și 97.2% sunt pe dataset. Pe 2captcha, YOLO11n și Qwen2.5-VL sunt pe drumul principal. Cifrele Qwen (8/8, timpi) au fost măsurate pe backend-ul MLX anterior; pe Ollama sunt de revalidat.</p>
 
         <div class="results">
           <div class="bench">
@@ -373,7 +373,7 @@
             <li><span>02</span><div><h3>Dataset & clasificator</h3><p>parsers, split stratificat, EfficientNet-B0, 18 clase + other; 72/72 pe dataset.</p></div></li>
             <li><span>03</span><div><h3>OCR</h3><p>CRNN, date sintetice, lungimi variabile, TTA; 97.2% exact pe dataset. Pe 2captcha citește Qwen-VL.</p></div></li>
             <li><span>04</span><div><h3>Detector & preprocesare</h3><p>YOLO11n, auto-etichetare din DOM, fix BGR; live 0.96–0.98.</p></div></li>
-            <li><span>05</span><div><h3>Grounding & navigare</h3><p>Qwen2.5-VL MLX, coarse-to-fine, 8/8 link-uri, butoane și instrucțiuni.</p></div></li>
+            <li><span>05</span><div><h3>Grounding & navigare</h3><p>Qwen2.5-VL prin Ollama, coarse-to-fine, 8/8 link-uri, butoane și instrucțiuni.</p></div></li>
             <li><span>06</span><div><h3>Solvers & integrare</h3><p>Qwen, CLIP, YOLO11x-seg, qwen3, OpenCV; registry, verifier, retry.</p></div></li>
             <li><span>07</span><div><h3>Robustețe & retry</h3><p>buclă deterministă, cazuri la rând, fallback pe logs.</p></div></li>
           </ol>
