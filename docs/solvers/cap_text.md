@@ -30,7 +30,7 @@ Butonul de trimis: întâi `ch.submit_label` (dacă există), apoi `"Check"`, `"
 prin `solvers.base.click_label` (grounding, fără DOM).
 
 ## OCR (`_read`)
-- **Primar: Qwen2.5-VL-3B** (local, MLX) cu **margine albă de 40px** — obligatorie: fără ea citește
+- **Primar: Qwen2.5-VL-3B** (local, prin Ollama) cu **margine albă de 40px** — obligatorie: fără ea citește
   „N9H5K” în loc de „W9H5K”. Două prompturi alternate pe reîncercări (temperatura 0 → același rezultat
   pe aceeași imagine, deci variem promptul).
 - **Linii colorate de zgomot** (ex. neal Wiggles: text albastru peste linii roșii) — detectate cu
@@ -43,7 +43,7 @@ prin `solvers.base.click_label` (grounding, fără DOM).
 - **Normalizare** (`_clean`): litere chirilice vizual identice → latine (Qwen dă uneori „ксър” pentru
   „kCbP”); păstrez doar ASCII alfanumeric, fără spații.
 
-## Rezultate măsurate (2captcha, `.venv/bin/python -m runs.scratch_cap_text.test_cap_text 5`)
+## Rezultate măsurate (2captcha, `.venv/bin/python -m runs.scratch_cap_text.test_cap_text 5`) — pe backend-ul MLX anterior; de revalidat pe Ollama
 Verificare REALĂ cu `agent.verifier.advanced()` (semnătura paginii înainte vs. după; pe 2captcha,
 mesajul „captcha is passed successfully”).
 

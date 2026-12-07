@@ -1,6 +1,6 @@
 """Fine-tuning YOLO11n (pre-antrenat COCO) pe screenshot-urile 2captcha → detector de widget, 8 clase.
 
-    python -m training.train_detector                    # implicit: 60 epoci, mps
+    python -m training.train_detector                    # implicit: 60 epoci, auto (cuda/mps/cpu)
     python -m training.train_detector --epochs 30 --device cpu
 
 Ieșire:
@@ -44,6 +44,19 @@ def plot_curves(csv: Path, out: Path):
     fig.savefig(out, dpi=150)
 
 
+def _resolve_device(device: str | None) -> str:
+    """Resolve 'auto'/None to CUDA, MPS, or CPU."""
+    if device and device != "auto":
+        return device
+    import torch
+
+    if torch.cuda.is_available():
+        return "0"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
 def main():
     from ultralytics import YOLO
 
@@ -53,12 +66,13 @@ def main():
     ap.add_argument("--epochs", type=int, default=60)
     ap.add_argument("--imgsz", type=int, default=640)
     ap.add_argument("--batch", type=int, default=16)
-    ap.add_argument("--device", default="mps")
+    ap.add_argument("--device", default="auto")
     a = ap.parse_args()
+    device = _resolve_device(a.device)
 
     model = YOLO(a.model)
     model.train(
-        data=a.data, epochs=a.epochs, imgsz=a.imgsz, batch=a.batch, device=a.device,
+        data=a.data, epochs=a.epochs, imgsz=a.imgsz, batch=a.batch, device=device,
         project="runs/detect", name="widgets", exist_ok=True,
         patience=20, seed=0,
         fliplr=0.0,  # screenshot-uri cu text: oglindirea nu apare în realitate

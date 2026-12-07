@@ -74,11 +74,11 @@ Numărul de coloane (3 vs 4) vine din numărul de separatoare albe interioare.
 Atins doar `solvers/cap_image_grid.py` + acest fișier.
 
 ## Modele
-- Qwen2.5-VL-3B 4-bit (MLX) — citit antet/instrucțiune (grounder-ul proiectului);
+- Qwen2.5-VL-3B servit de Ollama — citit antet/instrucțiune (grounder-ul proiectului);
 - YOLO11x-seg (`weights/recaptcha_v2_yolo11x-seg.pt`) — clasele COCO;
 - CLIP ViT-L/14 — zero-shot pentru restul claselor. Toate locale, open-weights.
 
-## Rezultate MĂSURATE
+## Rezultate MĂSURATE (pe backend-ul MLX anterior; de revalidat pe Ollama)
 
 ### Offline (determinist, fără Google) — `runs/scratch_cap_grid/offline_eval.py`
 Pe screenshot-urile reCAPTCHA v2 etichetate manual (`runs/scratch_recaptcha_v2/`), validând
